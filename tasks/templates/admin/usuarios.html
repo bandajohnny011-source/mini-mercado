@@ -1,0 +1,351 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Gestión de Usuarios - Panel Admin{% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-users me-2"></i>Gestión de Usuarios
+{% endblock %}
+
+{% block admin_subtitle %}
+Administra los usuarios del sistema • {{ usuarios|length }} registrados
+{% endblock %}
+
+{% block admin_content %}
+<!-- Barra de herramientas -->
+<div class="admin-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
+        <div class="mb-3 mb-md-0">
+            <h5 class="fw-bold mb-2">Todos los Usuarios</h5>
+            <div class="d-flex align-items-center">
+                <span class="badge bg-primary me-2">{{ usuarios.paginator.count }} total</span>
+                <span class="badge bg-success me-2">{{ usuarios_active }} activos</span>
+                <span class="badge bg-danger">{{ usuarios_inactive }} inactivos</span>
+            </div>
+        </div>
+        
+        <!-- Solo barra de búsqueda -->
+        <div class="input-group" style="width: 250px;">
+            <input type="text" class="form-control" placeholder="Buscar usuario..." id="searchUsers">
+            <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                <i class="fas fa-search"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de usuarios -->
+<div class="admin-card">
+    <div class="table-responsive">
+        <table class="table table-hover" id="usersTable">
+            <thead>
+                <tr>
+                    <th style="width: 50px;">ID</th>
+                    <th>Usuario</th>
+                    <th>Información</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Registro</th>
+                    <th style="width: 80px;" class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in usuarios %}
+                <tr data-user-id="{{ u.id }}" class="user-row">
+                    <td>
+                        <span class="text-muted">#{{ u.id }}</span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="user-avatar me-3">
+                                {{ u.first_name|first|default:u.username|first|upper }}
+                            </div>
+                            <div>
+                                <div class="fw-bold">{{ u.username }}</div>
+                                <small class="text-muted">{{ u.email|truncatechars:20 }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="small">
+                            <div class="mb-1">
+                                <i class="fas fa-user me-1 text-muted"></i>
+                                {{ u.first_name }} {{ u.last_name|default:"" }}
+                            </div>
+                            <div>
+                                <i class="fas fa-phone me-1 text-muted"></i>
+                                {{ u.phone|default:"Sin teléfono" }}
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="role-badge {% if u.role == 'administrador' %}admin-role{% else %}client-role{% endif %}">
+                            <i class="fas {% if u.role == 'administrador' %}fa-crown{% else %}fa-user{% endif %} me-1"></i>
+                            {{ u.get_role_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="status-indicator me-2 {% if u.is_active %}active{% else %}inactive{% endif %}"></div>
+                            <span class="status-badge {% if u.is_active %}active-status{% else %}inactive-status{% endif %}">
+                                {{ u.is_active|yesno:"Activo,Inactivo" }}
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="small">
+                            <div class="mb-1">{{ u.date_joined|date:"d/m/Y" }}</div>
+                            <div class="text-muted">{{ u.date_joined|date:"H:i" }}</div>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <!-- Solo botón de ver detalles -->
+                        <a href="{% url 'detalle_usuario' u.id %}" class="btn btn-outline-primary btn-sm" 
+                           data-bs-toggle="tooltip" title="Ver detalles del usuario">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-5">
+                        <div class="empty-state">
+                            <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No hay usuarios registrados</h5>
+                            <p class="text-muted mb-4">Aún no hay usuarios en el sistema.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Paginación -->
+    {% if usuarios.has_other_pages %}
+    <div class="card-footer border-0 bg-white">
+        <nav aria-label="Navegación de usuarios">
+            <ul class="pagination justify-content-center mb-0">
+                {% if usuarios.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ usuarios.previous_page_number }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% for i in usuarios.paginator.page_range %}
+                    {% if usuarios.number == i %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ i }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ i }}">{{ i }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if usuarios.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ usuarios.next_page_number }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Búsqueda en tiempo real
+    document.getElementById('searchUsers').addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const rows = document.querySelectorAll('#usersTable tbody tr.user-row');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(searchTerm)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+    
+    // Botón de búsqueda
+    document.getElementById('searchButton').addEventListener('click', function() {
+        const searchTerm = document.getElementById('searchUsers').value.toLowerCase();
+        const rows = document.querySelectorAll('#usersTable tbody tr.user-row');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(searchTerm)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+    
+    // Permitir buscar con Enter
+    document.getElementById('searchUsers').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            document.getElementById('searchButton').click();
+        }
+    });
+    
+    // Inicializar tooltips
+    document.addEventListener('DOMContentLoaded', function() {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+</script>
+
+<style>
+    /* Avatar de usuario */
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 1.1rem;
+    }
+    
+    /* Badges personalizados */
+    .role-badge {
+        padding: 0.4rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+    }
+    
+    .admin-role {
+        background: rgba(231, 76, 60, 0.1);
+        color: #e74c3c;
+        border: 1px solid rgba(231, 76, 60, 0.2);
+    }
+    
+    .client-role {
+        background: rgba(52, 152, 219, 0.1);
+        color: #3498db;
+        border: 1px solid rgba(52, 152, 219, 0.2);
+    }
+    
+    /* Indicador de estado */
+    .status-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    
+    .status-indicator.active {
+        background-color: #2ecc71;
+        box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.3);
+    }
+    
+    .status-indicator.inactive {
+        background-color: #e74c3c;
+        box-shadow: 0 0 0 2px rgba(231, 76, 60, 0.3);
+    }
+    
+    .status-badge {
+        padding: 0.3rem 0.6rem;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    .active-status {
+        background: rgba(46, 204, 113, 0.1);
+        color: #27ae60;
+    }
+    
+    .inactive-status {
+        background: rgba(231, 76, 60, 0.1);
+        color: #c0392b;
+    }
+    
+    /* Animaciones */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .user-row {
+        animation: fadeIn 0.3s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .user-row:nth-child(1) { animation-delay: 0.1s; }
+    .user-row:nth-child(2) { animation-delay: 0.2s; }
+    .user-row:nth-child(3) { animation-delay: 0.3s; }
+    .user-row:nth-child(4) { animation-delay: 0.4s; }
+    .user-row:nth-child(5) { animation-delay: 0.5s; }
+    
+    /* Estilo para el estado vacío */
+    .empty-state {
+        padding: 3rem 1rem;
+    }
+    
+    /* Botón de acción simplificado */
+    .btn-outline-primary {
+        border-radius: 50%;
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .admin-card .d-flex {
+            flex-direction: column;
+            align-items: stretch !important;
+        }
+        
+        .admin-card .d-flex > div {
+            margin-bottom: 1rem;
+        }
+        
+        .input-group {
+            width: 100% !important;
+        }
+        
+        .table-responsive {
+            font-size: 0.85rem;
+        }
+        
+        .role-badge, .status-badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+        }
+        
+        .btn-outline-primary {
+            width: 28px;
+            height: 28px;
+        }
+        
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            font-size: 0.9rem;
+        }
+    }
+</style>
+{% endblock %}

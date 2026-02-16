@@ -1,0 +1,433 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %} Mini Mercado | {{ titulo }}{% endblock %}
+
+{% block admin_title %}
+<i class="fas {% if titulo == 'Nuevo Producto' %}fa-plus-circle{% else %}fa-edit{% endif %} me-2"></i>{{ titulo }}
+{% endblock %}
+
+{% block admin_subtitle %}
+{% if titulo == 'Nuevo Producto' %}
+Agrega un nuevo producto al catálogo
+{% else %}
+Actualiza la información del producto • {{ form.instance.name }}
+{% endif %}
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-card">
+    <form method="POST" enctype="multipart/form-data" class="product-form">
+        {% csrf_token %}
+        
+        <!-- Campos del formulario con estilos -->
+        <div class="form-fields">
+            {{ form.as_p }}
+        </div>
+        
+        <!-- Botones de acción con estilos -->
+        <div class="form-actions mt-4 pt-4 border-top">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle me-1"></i>* Campos obligatorios
+                    </small>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'admin_productos' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-times me-2"></i>Cancelar
+                    </a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Guardar Producto
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Mejorar la experiencia del formulario
+    document.addEventListener('DOMContentLoaded', function() {
+        // Auto-enfocar el primer campo
+        const firstField = document.querySelector('input:not([type="hidden"]), select, textarea');
+        if (firstField) {
+            firstField.focus();
+        }
+        
+        // Formatear precio automáticamente
+        const priceField = document.querySelector('input[name="price"], input[id*="price"]');
+        if (priceField) {
+            priceField.addEventListener('blur', function() {
+                let value = this.value.replace(/[^0-9.]/g, '');
+                if (value && parseFloat(value) > 0) {
+                    this.value = parseFloat(value).toFixed(2);
+                }
+            });
+        }
+        
+        // Formatear stock automáticamente
+        const stockField = document.querySelector('input[name="stock"], input[id*="stock"]');
+        if (stockField) {
+            stockField.addEventListener('blur', function() {
+                let value = parseInt(this.value);
+                if (isNaN(value) || value < 0) {
+                    value = 0;
+                }
+                this.value = value;
+            });
+        }
+        
+        // Vista previa de imagen
+        const imageField = document.querySelector('input[type="file"][name="image"], input[type="file"][id*="image"]');
+        if (imageField) {
+            // Crear contenedor para vista previa
+            const previewContainer = document.createElement('div');
+            previewContainer.id = 'imagePreviewContainer';
+            previewContainer.className = 'mt-3';
+            
+            const previewTitle = document.createElement('p');
+            previewTitle.className = 'fw-bold mb-2';
+            previewTitle.textContent = 'Vista previa:';
+            
+            const previewImage = document.createElement('img');
+            previewImage.id = 'previewImage';
+            previewImage.className = 'img-thumbnail';
+            previewImage.style.maxWidth = '200px';
+            previewImage.style.maxHeight = '200px';
+            
+            previewContainer.appendChild(previewTitle);
+            previewContainer.appendChild(previewImage);
+            
+            // Insertar después del campo de imagen
+            imageField.parentNode.appendChild(previewContainer);
+            previewContainer.style.display = 'none';
+            
+            // Event listener para vista previa
+            imageField.addEventListener('change', function(e) {
+                if (this.files && this.files[0]) {
+                    const reader = new FileReader();
+                    
+                    reader.onload = function(e) {
+                        previewImage.src = e.target.result;
+                        previewContainer.style.display = 'block';
+                    }
+                    
+                    reader.readAsDataURL(this.files[0]);
+                } else {
+                    previewContainer.style.display = 'none';
+                }
+            });
+        }
+        
+        // Auto-check de is_active en nuevo producto
+        const isActiveField = document.querySelector('input[name="is_active"], input[id*="is_active"]');
+        if (isActiveField && document.title.includes('Nuevo Producto')) {
+            isActiveField.checked = true;
+        }
+    });
+    
+    // Validación del formulario
+    document.querySelector('form').addEventListener('submit', function(e) {
+        let hasErrors = false;
+        
+        // Limpiar errores previos de cliente
+        document.querySelectorAll('.client-error').forEach(el => el.remove());
+        
+        // Validar nombre
+        const nameField = document.querySelector('input[name="name"], input[id*="name"]');
+        if (nameField) {
+            const name = nameField.value.trim();
+            if (!name) {
+                hasErrors = true;
+                showFieldError(nameField, 'El nombre del producto es obligatorio.');
+            } else if (name.length < 2) {
+                hasErrors = true;
+                showFieldError(nameField, 'El nombre debe tener al menos 2 caracteres.');
+            }
+        }
+        
+        // Validar precio
+        const priceField = document.querySelector('input[name="price"], input[id*="price"]');
+        if (priceField) {
+            const price = parseFloat(priceField.value);
+            if (!price || price <= 0) {
+                hasErrors = true;
+                showFieldError(priceField, 'El precio debe ser mayor a 0.');
+            }
+        }
+        
+        // Validar stock
+        const stockField = document.querySelector('input[name="stock"], input[id*="stock"]');
+        if (stockField) {
+            const stock = parseInt(stockField.value);
+            if (isNaN(stock) || stock < 0) {
+                hasErrors = true;
+                showFieldError(stockField, 'El stock debe ser un número positivo o 0.');
+            }
+        }
+        
+        // Si hay errores, prevenir envío
+        if (hasErrors) {
+            e.preventDefault();
+        }
+    });
+    
+    // Función para mostrar errores en campos
+    function showFieldError(field, message) {
+        // Crear elemento de error
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'text-danger small mt-1 client-error';
+        errorDiv.innerHTML = `<i class="fas fa-exclamation-circle me-1"></i>${message}`;
+        
+        // Insertar después del campo
+        field.parentNode.appendChild(errorDiv);
+        
+        // Resaltar campo
+        field.style.borderColor = '#e74c3c';
+        field.style.boxShadow = '0 0 0 0.2rem rgba(231, 76, 60, 0.25)';
+        
+        // Quitar resaltado cuando se corrige
+        field.addEventListener('input', function() {
+            this.style.borderColor = '';
+            this.style.boxShadow = '';
+            errorDiv.remove();
+        });
+    }
+</script>
+
+<style>
+    /* Estilos para el formulario completo */
+    .product-form {
+        width: 100%;
+    }
+    
+    /* Estilos para form.as_p */
+    .form-fields p {
+        margin-bottom: 1.5rem;
+        position: relative;
+    }
+    
+    .form-fields label {
+        display: block;
+        font-weight: 500;
+        margin-bottom: 0.5rem;
+        color: #2c3e50;
+        font-size: 0.95rem;
+    }
+    
+    .form-fields label:after {
+        content: " *";
+        color: #e74c3c;
+        opacity: 0.7;
+    }
+    
+    .form-fields label.optional-field:after {
+        content: "";
+    }
+    
+    /* Campos de formulario */
+    .form-fields input[type="text"],
+    .form-fields input[type="number"],
+    .form-fields input[type="file"],
+    .form-fields textarea,
+    .form-fields select {
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+        padding: 0.75rem;
+        width: 100%;
+        transition: all 0.3s;
+        font-family: 'Poppins', sans-serif;
+        font-size: 0.95rem;
+        background-color: white;
+    }
+    
+    .form-fields input[type="text"]:focus,
+    .form-fields input[type="number"]:focus,
+    .form-fields input[type="file"]:focus,
+    .form-fields textarea:focus,
+    .form-fields select:focus {
+        border-color: #3498db;
+        box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+        outline: none;
+    }
+    
+    .form-fields textarea {
+        min-height: 120px;
+        resize: vertical;
+    }
+    
+    /* Checkbox y Radio buttons */
+    .form-fields input[type="checkbox"],
+    .form-fields input[type="radio"] {
+        width: 18px;
+        height: 18px;
+        margin-right: 0.5rem;
+        vertical-align: middle;
+        cursor: pointer;
+    }
+    
+    .form-fields input[type="checkbox"]:checked,
+    .form-fields input[type="radio"]:checked {
+        background-color: #3498db;
+        border-color: #3498db;
+    }
+    
+    /* Select personalizado */
+    .form-fields select {
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: right 0.75rem center;
+        background-size: 16px 12px;
+        padding-right: 2.5rem;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
+    }
+    
+    /* Input group para precio */
+    .form-fields .input-group {
+        width: 100%;
+    }
+    
+    .form-fields .input-group-text {
+        background-color: #f8f9fa;
+        border-color: #dee2e6;
+        color: #495057;
+        font-weight: 500;
+        border-radius: 8px 0 0 8px;
+    }
+    
+    /* Errores de formulario */
+    .form-fields .errorlist {
+        list-style: none;
+        padding: 0;
+        margin: 0.5rem 0 0 0;
+    }
+    
+    .form-fields .errorlist li {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.25rem;
+        color: #e74c3c;
+        font-size: 0.875rem;
+        background-color: rgba(231, 76, 60, 0.1);
+        padding: 0.5rem 0.75rem;
+        border-radius: 6px;
+        border-left: 3px solid #e74c3c;
+    }
+    
+    .form-fields .errorlist li:before {
+        content: "⚠️";
+        font-size: 0.875rem;
+    }
+    
+    /* Botones del formulario */
+    .form-actions {
+        padding-top: 1.5rem;
+    }
+    
+    .btn {
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 500;
+        transition: all 0.3s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .btn-primary {
+        background-color: #3498db;
+        border-color: #3498db;
+    }
+    
+    .btn-primary:hover {
+        background-color: #2980b9;
+        border-color: #2980b9;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+    }
+    
+    .btn-outline-secondary {
+        border-color: #dee2e6;
+        color: #6c757d;
+    }
+    
+    .btn-outline-secondary:hover {
+        background-color: #f8f9fa;
+        border-color: #6c757d;
+        color: #495057;
+    }
+    
+    /* Vista previa de imagen */
+    .img-thumbnail {
+        border-radius: 8px;
+        border: 2px solid #dee2e6;
+        padding: 0.25rem;
+        background-color: #fff;
+        max-width: 200px;
+        max-height: 200px;
+        object-fit: cover;
+    }
+    
+    /* Texto de ayuda */
+    .text-muted {
+        color: #6c757d !important;
+        font-size: 0.85rem;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .admin-card {
+            padding: 1rem;
+        }
+        
+        .form-fields p {
+            margin-bottom: 1rem;
+        }
+        
+        .d-flex.gap-2 {
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            width: 100%;
+            margin-bottom: 0.5rem;
+            padding: 0.75rem 1rem;
+        }
+        
+        .form-actions .d-flex {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 1rem;
+        }
+        
+        .form-actions .d-flex > div {
+            width: 100%;
+            text-align: center;
+        }
+        
+        .img-thumbnail {
+            max-width: 150px;
+            max-height: 150px;
+        }
+    }
+    
+    /* Animaciones */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .form-fields p {
+        animation: fadeIn 0.3s ease-out forwards;
+        animation-delay: calc(var(--animation-order, 0) * 0.1s);
+        opacity: 0;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,910 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Pedido #{{ order.id }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Encabezado -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">
+                <i class="fas fa-receipt text-primary me-2"></i>Pedido #{{ order.id }}
+            </h2>
+            <p class="text-muted mb-0">
+                Realizado el {{ order.order_date|date:"d/m/Y H:i" }}
+            </p>
+        </div>
+        <a href="{% url 'historial_pedidos' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i>Ir a Pedidos
+        </a>
+    </div>
+
+    <div class="row">
+        <!-- Información del pedido -->
+        <div class="col-lg-4 mb-4">
+            <div class="bg-light p-4 rounded">
+                <h5 class="fw-bold mb-3">
+                    <i class="fas fa-info-circle me-2"></i>Información del Pedido
+                </h5>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted mb-1">Estado:</label>
+                    <div>
+                        <span class="badge 
+                            {% if order.order_status == 'pendiente' %}bg-secondary
+                            {% elif order.order_status == 'en proceso' %}bg-warning
+                            {% elif order.order_status == 'enviado' %}bg-primary
+                            {% elif order.order_status == 'entregado' %}bg-success
+                            {% else %}bg-danger{% endif %} 
+                            fs-6 px-3 py-2">
+                            {{ order.get_order_status_display }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted mb-1">Total:</label>
+                    <h4 class="text-primary fw-bold">${{ order.total_amount|floatformat:2 }}</h4>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted mb-1">Método de pago:</label>
+                    <p class="mb-0">{{ order.get_payment_method_display }}</p>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted mb-1">Dirección de envío:</label>
+                    <p class="mb-0">{{ order.shipping_address }}</p>
+                </div>
+                
+                <!-- COMPROBANTE DE PAGO (CLIENTE) -->
+                <div class="mt-4">
+                    <h6 class="fw-bold mb-3">
+                        <i class="fas fa-file-invoice-dollar me-2"></i>Comprobante de Pago
+                    </h6>
+                    
+                    {% if order.payment_method != 'efectivo' %}
+                        {% if order.payment_voucher %}
+                        <div class="text-center mb-3">
+                            {% if order.payment_voucher.url|lower|slice:"-4:" == ".pdf" %}
+                            <!-- Si es PDF -->
+                            <div class="card border-primary">
+                                <div class="card-body text-center py-3">
+                                    <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                                    <h6 class="fw-bold">Comprobante PDF</h6>
+                                    <p class="text-muted small mb-2">{{ order.payment_voucher.name|slice:"19:" }}</p>
+                                    <a href="{{ order.payment_voucher.url }}" 
+                                       target="_blank" 
+                                       class="btn btn-sm btn-outline-danger">
+                                        <i class="fas fa-external-link-alt me-1"></i>Abrir
+                                    </a>
+                                </div>
+                            </div>
+                            {% else %}
+                            <!-- Si es imagen -->
+                            <div class="position-relative d-inline-block">
+                                <img src="{{ order.payment_voucher.url }}" 
+                                     alt="Comprobante de pago" 
+                                     class="img-fluid rounded border shadow-sm mb-2"
+                                     style="max-height: 150px; cursor: pointer;"
+                                     data-bs-toggle="modal" 
+                                     data-bs-target="#comprobanteModal">
+                                <div class="mb-2">
+                                    <small class="text-muted">Haz clic para ampliar</small>
+                                </div>
+                            </div>
+                            {% endif %}
+                            
+                            <!-- Estado del comprobante -->
+                            <div class="mb-3">
+                                {% if order.voucher_approved %}
+                                <span class="badge bg-success">
+                                    <i class="fas fa-check-circle me-1"></i>Aprobado
+                                </span>
+                                <small class="d-block text-muted mt-1">El administrador ha verificado tu pago</small>
+                                {% else %}
+                                <span class="badge bg-warning">
+                                    <i class="fas fa-clock me-1"></i>Pendiente de verificación
+                                </span>
+                                <small class="d-block text-muted mt-1">El administrador revisará tu comprobante</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <!-- Actualizar comprobante (solo si no está aprobado y el pedido no está cancelado) -->
+                        {% if not order.voucher_approved and order.order_status != 'cancelado' %}
+                        <div class="mt-3">
+                            <button type="button" 
+                                    class="btn btn-outline-primary w-100" 
+                                    id="actualizarComprobanteBtn"
+                                    data-pedido-id="{{ order.id }}">
+                                <i class="fas fa-sync-alt me-2"></i>Actualizar Comprobante
+                            </button>
+                        </div>
+                        {% endif %}
+                        
+                        {% else %}
+                        <!-- Si no tiene comprobante subido -->
+                        <div class="text-center py-3">
+                            <i class="fas fa-file-upload fa-2x text-muted mb-3"></i>
+                            <h6 class="fw-bold">Sin comprobante subido</h6>
+                            <p class="text-muted small mb-3">
+                                Sube el comprobante de tu pago para que podamos procesar tu pedido.
+                            </p>
+                            
+                            {% if order.order_status != 'cancelado' %}
+                            <button type="button" 
+                                    class="btn btn-primary w-100" 
+                                    id="subirComprobanteBtn"
+                                    data-pedido-id="{{ order.id }}">
+                                <i class="fas fa-upload me-2"></i>Subir Comprobante
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    {% else %}
+                    <!-- Si es pago en efectivo -->
+                    <div class="text-center py-3">
+                        <i class="fas fa-money-bill-wave fa-2x text-success mb-3"></i>
+                        <h6 class="fw-bold text-success">Pago en Efectivo</h6>
+                        <p class="text-muted small mb-0">
+                            Pagarás al recibir tu pedido. No es necesario subir comprobante.
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Botones de acción -->
+            <div class="mt-3">
+                {% if order.order_status in 'pendiente,en proceso' %}
+                <a href="{% url 'cancelar_pedido' order.id %}" 
+                   class="btn btn-outline-danger w-100"
+                   onclick="return confirm('¿Estás seguro de cancelar este pedido?')">
+                    <i class="fas fa-times-circle me-2"></i>Cancelar Pedido
+                </a>
+                {% endif %}
+                
+                <!-- Contactar soporte -->
+                {% if order.payment_method != 'efectivo' and order.order_status != 'cancelado' %}
+                <button type="button" 
+                        class="btn btn-outline-info w-100 mt-2" 
+                        id="ayudaPagoBtn">
+                    <i class="fas fa-question-circle me-2"></i>Ayuda con el Pago
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Productos del pedido -->
+        <div class="col-lg-8">
+            <div class="bg-light p-4 rounded">
+                <h5 class="fw-bold mb-3">
+                    <i class="fas fa-boxes me-2"></i>Productos del Pedido
+                </h5>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 50%;">Producto</th>
+                                <th class="text-center" style="width: 15%;">Cantidad</th>
+                                <th class="text-end" style="width: 20%;">Precio unitario</th>
+                                <th class="text-end" style="width: 15%;">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in detalles %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        {% if d.product.image %}
+                                        <img src="{{ d.product.image.url }}" 
+                                             class="rounded me-3" 
+                                             style="width: 50px; height: 50px; object-fit: cover;"
+                                             alt="{{ d.product.name }}">
+                                        {% endif %}
+                                        <div>
+                                            <strong>{{ d.product.name }}</strong>
+                                            {% if d.product.brand %}
+                                            <br>
+                                            <small class="text-muted">{{ d.product.brand }}</small>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center align-middle">
+                                    <span class="badge bg-primary rounded-pill px-3 py-2">
+                                        {{ d.quantity }}
+                                    </span>
+                                </td>
+                                <td class="text-end align-middle">
+                                    ${{ d.unit_price|floatformat:2 }}
+                                </td>
+                                <td class="text-end align-middle fw-bold text-success">
+                                    ${{ d.subtotal|floatformat:2 }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-light">
+                                <td colspan="3" class="text-end fw-bold">Total del pedido:</td>
+                                <td class="text-end fw-bold text-primary fs-5">
+                                    ${{ order.total_amount|floatformat:2 }}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Información adicional -->
+            <div class="mt-4">
+                {% if order.order_status == 'entregado' %}
+                <div class="alert alert-success border-0">
+                    <div class="d-flex">
+                        <i class="fas fa-check-circle me-2 mt-1"></i>
+                        <div>
+                            <strong>¡Pedido entregado!</strong> 
+                            Esperamos que disfrutes tus productos. Si tienes alguna pregunta, contáctanos.
+                        </div>
+                    </div>
+                </div>
+                {% elif order.order_status == 'enviado' %}
+                <div class="alert alert-info border-0">
+                    <div class="d-flex">
+                        <i class="fas fa-shipping-fast me-2 mt-1"></i>
+                        <div>
+                            <strong>¡Tu pedido está en camino!</strong> 
+                            El repartidor está llevando tu pedido a la dirección indicada.
+                        </div>
+                    </div>
+                </div>
+                {% elif order.order_status == 'en proceso' %}
+                <div class="alert alert-warning border-0">
+                    <div class="d-flex">
+                        <i class="fas fa-cogs me-2 mt-1"></i>
+                        <div>
+                            <strong>Pedido en preparación</strong> 
+                            Estamos preparando tu pedido. 
+                            {% if order.payment_method != 'efectivo' and not order.voucher_approved %}
+                            <br>
+                            <small>Una vez verifiquemos tu comprobante, procederemos con el envío.</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Mensaje especial para pedidos con pago pendiente -->
+                {% if order.payment_method != 'efectivo' and not order.payment_voucher and order.order_status != 'cancelado' %}
+                <div class="alert alert-warning border-0">
+                    <div class="d-flex">
+                        <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
+                        <div>
+                            <strong>Pago pendiente de verificación</strong> 
+                            <br>
+                            <small>Sube tu comprobante de pago para que podamos procesar tu pedido. 
+                            El pedido no será procesado hasta verificar el pago.</small>
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-sm btn-warning" id="mostrarInfoPagoBtn">
+                                    <i class="fas fa-info-circle me-1"></i>Ver datos de pago
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Botones de navegación -->
+            <div class="d-flex justify-content-between mt-4">
+                <a href="{% url 'index' %}" class="btn btn-outline-primary">
+                    <i class="fas fa-store me-2"></i>Seguir Comprando
+                </a>
+                
+                <div class="d-flex gap-2">
+                    {% if order.order_status != 'cancelado' %}
+                    <a href="{% url 'seguimiento_pedido' order.id %}" class="btn btn-primary">
+                        <i class="fas fa-map-marked-alt me-2"></i>Ver Seguimiento
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para subir/actualizar comprobante -->
+<div class="modal fade" id="comprobanteModalForm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">
+                    <i class="fas fa-file-upload me-2"></i>
+                    Subir Comprobante
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="comprobanteForm" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="order_id" value="{{ order.id }}">
+                    
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            Selecciona tu comprobante:
+                        </label>
+                        <input type="file" 
+                               class="form-control" 
+                               id="comprobanteFile"
+                               name="comprobante"
+                               accept="image/*,.pdf"
+                               required>
+                        <div class="form-text">
+                            Formatos aceptados: JPG, PNG, PDF. Tamaño máximo: 5MB
+                        </div>
+                    </div>
+                    
+                    <!-- Vista previa para imágenes -->
+                    <div id="previewContainer" class="text-center mb-4" style="display: none;">
+                        <div class="mb-2">
+                            <small class="text-muted">Vista previa:</small>
+                        </div>
+                        <img id="filePreview" 
+                             src="#" 
+                             alt="Vista previa" 
+                             class="img-fluid rounded border"
+                             style="max-height: 200px;">
+                        <button type="button" 
+                                class="btn btn-sm btn-outline-danger mt-2" 
+                                id="removePreviewBtn">
+                            <i class="fas fa-times me-1"></i>Eliminar
+                        </button>
+                    </div>
+                    
+                    <!-- Instrucciones -->
+                    <div class="alert alert-info border-0 small">
+                        <div class="d-flex">
+                            <i class="fas fa-info-circle me-2 mt-1"></i>
+                            <div>
+                                <strong>Importante:</strong>
+                                <ul class="mb-0 mt-1 ps-3">
+                                    <li>Asegúrate que el comprobante sea legible</li>
+                                    <li>Verifica que el monto coincida con tu pedido</li>
+                                    <li>El administrador revisará el comprobante</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>Cancelar
+                </button>
+                <button type="button" class="btn btn-primary" id="submitComprobanteBtn">
+                    <i class="fas fa-upload me-1"></i>Subir Comprobante
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para ver comprobante ampliado -->
+{% if order.payment_voucher and order.payment_voucher.url|lower|slice:"-4:" != ".pdf" %}
+<div class="modal fade" id="comprobanteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-file-invoice-dollar me-2"></i>
+                    Comprobante de Pago
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img src="{{ order.payment_voucher.url }}" 
+                     alt="Comprobante de pago" 
+                     class="img-fluid rounded"
+                     style="max-height: 70vh;">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>Cerrar
+                </button>
+                <a href="{{ order.payment_voucher.url }}" 
+                   download="comprobante_pedido_{{ order.id }}.jpg"
+                   class="btn btn-primary">
+                    <i class="fas fa-download me-1"></i>Descargar
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Modal para información de pago -->
+<div class="modal fade" id="infoPagoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-info-circle me-2 text-primary"></i>
+                    Datos para el Pago
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning border-0">
+                    <div class="d-flex">
+                        <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
+                        <div>
+                            <strong>Importante:</strong> 
+                            Transfiere el monto exacto de <strong>${{ order.total_amount|floatformat:2 }}</strong>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    {% if order.payment_method == 'pago movil' %}
+                    <h6 class="fw-bold mb-3">Pago Móvil:</h6>
+                    <div class="bg-light p-3 rounded border">
+                        <div class="mb-2">
+                            <strong>Cédula/RIF:</strong>
+                            <span class="text-primary d-block user-select-all">J-30000000-0</span>
+                        </div>
+                        <div class="mb-2">
+                            <strong>Teléfono:</strong>
+                            <span class="text-primary d-block user-select-all">0424-0000000</span>
+                        </div>
+                        <div>
+                            <strong>Referencia:</strong>
+                            <span class="text-primary d-block user-select-all">0105</span>
+                        </div>
+                    </div>
+                    {% elif order.payment_method == 'transferencia' %}
+                    <h6 class="fw-bold mb-3">Transferencia Bancaria:</h6>
+                    <div class="bg-light p-3 rounded border">
+                        <div class="mb-2">
+                            <strong>Banco:</strong>
+                            <span class="text-primary">Banco de Venezuela</span>
+                        </div>
+                        <div class="mb-2">
+                            <strong>Cédula/RIF:</strong>
+                            <span class="text-primary d-block user-select-all">J-30000000-0</span>
+                        </div>
+                        <div class="mb-2">
+                            <strong>Cuenta:</strong>
+                            <span class="text-primary d-block user-select-all">01020500000000000000</span>
+                        </div>
+                        <div>
+                            <strong>Beneficiario:</strong>
+                            <span class="text-primary d-block">MINI MERCADO</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-primary" id="copyPaymentDataBtn">
+                        <i class="fas fa-copy me-2"></i>Copiar Datos
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Función para mostrar notificaciones
+    function showNotification(message, type = 'success') {
+        // Eliminar notificaciones anteriores
+        document.querySelectorAll('.alert-notification').forEach(alert => alert.remove());
+        
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3 alert-notification`;
+        alert.style.zIndex = '9999';
+        alert.style.minWidth = '300px';
+        alert.innerHTML = `
+            ${type === 'success' ? '<i class="fas fa-check-circle me-2"></i>' : 
+              type === 'warning' ? '<i class="fas fa-exclamation-triangle me-2"></i>' :
+              '<i class="fas fa-exclamation-circle me-2"></i>'}
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alert);
+        
+        // Auto eliminar después de 5 segundos
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.remove();
+            }
+        }, 5000);
+    }
+
+    // Función para obtener CSRF token
+    function getCSRFToken() {
+        let token = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        
+        if (!token) {
+            token = document.querySelector('meta[name="csrf-token"]')?.content;
+        }
+        
+        return token;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('=== Detalle Pedido Cliente - JavaScript cargado ===');
+        
+        // MODAL PARA SUBIR/ACTUALIZAR COMPROBANTE
+        const subirBtn = document.getElementById('subirComprobanteBtn');
+        const actualizarBtn = document.getElementById('actualizarComprobanteBtn');
+        const comprobanteModal = new bootstrap.Modal(document.getElementById('comprobanteModalForm'));
+        const comprobanteFile = document.getElementById('comprobanteFile');
+        const previewContainer = document.getElementById('previewContainer');
+        const filePreview = document.getElementById('filePreview');
+        const removePreviewBtn = document.getElementById('removePreviewBtn');
+        const submitComprobanteBtn = document.getElementById('submitComprobanteBtn');
+        
+        // Abrir modal para subir comprobante
+        if (subirBtn) {
+            subirBtn.addEventListener('click', function() {
+                document.getElementById('modalTitle').innerHTML = 
+                    '<i class="fas fa-file-upload me-2"></i>Subir Comprobante';
+                comprobanteModal.show();
+            });
+        }
+        
+        // Abrir modal para actualizar comprobante
+        if (actualizarBtn) {
+            actualizarBtn.addEventListener('click', function() {
+                document.getElementById('modalTitle').innerHTML = 
+                    '<i class="fas fa-sync-alt me-2"></i>Actualizar Comprobante';
+                comprobanteModal.show();
+            });
+        }
+        
+        // Vista previa del archivo
+        comprobanteFile.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                // Validar tamaño máximo (5MB)
+                if (file.size > 5 * 1024 * 1024) {
+                    showNotification('El archivo es demasiado grande. Máximo 5MB.', 'danger');
+                    this.value = '';
+                    previewContainer.style.display = 'none';
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    filePreview.src = e.target.result;
+                    previewContainer.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            } else {
+                previewContainer.style.display = 'none';
+            }
+        });
+        
+        // Eliminar vista previa
+        removePreviewBtn.addEventListener('click', function() {
+            comprobanteFile.value = '';
+            previewContainer.style.display = 'none';
+            filePreview.src = '#';
+        });
+        
+        // Enviar comprobante
+        submitComprobanteBtn.addEventListener('click', async function() {
+            const file = comprobanteFile.files[0];
+            const csrfToken = getCSRFToken();
+            
+            if (!file) {
+                showNotification('Por favor, selecciona un archivo', 'warning');
+                return;
+            }
+            
+            // Validar tipo de archivo
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
+            if (!allowedTypes.includes(file.type)) {
+                showNotification('Formato no válido. Solo JPG, PNG o PDF.', 'warning');
+                return;
+            }
+            
+            // Validar tamaño (5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                showNotification('El archivo es demasiado grande. Máximo 5MB.', 'warning');
+                return;
+            }
+            
+            // Mostrar loading
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Subiendo...';
+            this.disabled = true;
+            
+            try {
+                // Crear FormData
+                const formData = new FormData();
+                formData.append('comprobante', file);
+                formData.append('order_id', '{{ order.id }}');
+                formData.append('csrfmiddlewaretoken', csrfToken);
+                
+                // Enviar petición
+                const response = await fetch('{% url "subir_comprobante" %}', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                // Restaurar botón
+                this.innerHTML = originalText;
+                this.disabled = false;
+                
+                if (data.success) {
+                    showNotification(data.message, 'success');
+                    comprobanteModal.hide();
+                    
+                    // Recargar la página después de 2 segundos
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                    
+                } else {
+                    showNotification(data.message || 'Error al subir el comprobante', 'danger');
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+                this.innerHTML = originalText;
+                this.disabled = false;
+                showNotification('Error de conexión. Intenta nuevamente.', 'danger');
+            }
+        });
+        
+        // MODAL DE INFORMACIÓN DE PAGO
+        const mostrarInfoBtn = document.getElementById('mostrarInfoPagoBtn');
+        if (mostrarInfoBtn) {
+            mostrarInfoBtn.addEventListener('click', function() {
+                const infoModal = new bootstrap.Modal(document.getElementById('infoPagoModal'));
+                infoModal.show();
+            });
+        }
+        
+        // BOTÓN DE AYUDA CON EL PAGO
+        const ayudaPagoBtn = document.getElementById('ayudaPagoBtn');
+        if (ayudaPagoBtn) {
+            ayudaPagoBtn.addEventListener('click', function() {
+                // Determinar qué datos mostrar según el método de pago
+                let titulo, contenido;
+                
+                if ('{{ order.payment_method }}' === 'pago movil') {
+                    titulo = 'Ayuda con Pago Móvil';
+                    contenido = `
+                        <h6>Instrucciones para Pago Móvil:</h6>
+                        <ol class="mb-3">
+                            <li>Abre la app de tu banco</li>
+                            <li>Selecciona "Pago Móvil"</li>
+                            <li>Ingresa estos datos:
+                                <ul>
+                                    <li><strong>Banco:</strong> Banco de Venezuela</li>
+                                    <li><strong>Teléfono:</strong> 0424-0000000</li>
+                                    <li><strong>Cédula:</strong> J-30000000-0</li>
+                                </ul>
+                            </li>
+                            <li>Ingresa el monto: <strong>${{ order.total_amount|floatformat:2 }}</strong></li>
+                            <li>Confirma la transacción</li>
+                            <li>Toma captura del comprobante y súbelo aquí</li>
+                        </ol>
+                    `;
+                } else if ('{{ order.payment_method }}' === 'transferencia') {
+                    titulo = 'Ayuda con Transferencia';
+                    contenido = `
+                        <h6>Instrucciones para Transferencia:</h6>
+                        <ol class="mb-3">
+                            <li>Abre la app o portal web de tu banco</li>
+                            <li>Ve a la sección de transferencias</li>
+                            <li>Ingresa estos datos:
+                                <ul>
+                                    <li><strong>Banco:</strong> Banco de Venezuela</li>
+                                    <li><strong>Cuenta:</strong> 01020500000000000000</li>
+                                    <li><strong>Cédula:</strong> J-30000000-0</li>
+                                    <li><strong>Beneficiario:</strong> MINI MERCADO</li>
+                                </ul>
+                            </li>
+                            <li>Transfiere el monto: <strong>${{ order.total_amount|floatformat:2 }}</strong></li>
+                            <li>Confirma la transacción</li>
+                            <li>Toma captura del comprobante y súbelo aquí</li>
+                        </ol>
+                    `;
+                }
+                
+                // Mostrar modal personalizado
+                const modalHTML = `
+                    <div class="modal fade" id="ayudaModal" tabindex="-1">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">
+                                        <i class="fas fa-question-circle me-2 text-info"></i>
+                                        ${titulo}
+                                    </h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    ${contenido}
+                                    <div class="alert alert-warning border-0">
+                                        <i class="fas fa-exclamation-triangle me-2"></i>
+                                        <strong>Importante:</strong> 
+                                        Sube el comprobante una vez realizado el pago para que podamos verificar tu pedido.
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                        <i class="fas fa-times me-1"></i>Cerrar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Agregar modal al DOM y mostrarlo
+                document.body.insertAdjacentHTML('beforeend', modalHTML);
+                const ayudaModal = new bootstrap.Modal(document.getElementById('ayudaModal'));
+                ayudaModal.show();
+                
+                // Remover el modal del DOM cuando se cierre
+                document.getElementById('ayudaModal').addEventListener('hidden.bs.modal', function() {
+                    this.remove();
+                });
+            });
+        }
+        
+        // COPIAR DATOS DE PAGO
+        const copyPaymentDataBtn = document.getElementById('copyPaymentDataBtn');
+        if (copyPaymentDataBtn) {
+            copyPaymentDataBtn.addEventListener('click', function() {
+                let textToCopy = '';
+                
+                if ('{{ order.payment_method }}' === 'pago movil') {
+                    textToCopy = `Datos para Pago Móvil:\n`;
+                    textToCopy += `Banco: Banco de Venezuela\n`;
+                    textToCopy += `Teléfono: 0424-0000000\n`;
+                    textToCopy += `Cédula/RIF: J-30000000-0\n`;
+                    textToCopy += `Referencia: 0105\n`;
+                    textToCopy += `Monto a pagar: ${{ order.total_amount|floatformat:2 }}`;
+                } else if ('{{ order.payment_method }}' === 'transferencia') {
+                    textToCopy = `Datos para Transferencia:\n`;
+                    textToCopy += `Banco: Banco de Venezuela\n`;
+                    textToCopy += `Cuenta: 01020500000000000000\n`;
+                    textToCopy += `Cédula/RIF: J-30000000-0\n`;
+                    textToCopy += `Beneficiario: MINI MERCADO\n`;
+                    textToCopy += `Monto a pagar: ${{ order.total_amount|floatformat:2 }}`;
+                }
+                
+                // Copiar al portapapeles
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    showNotification('Datos copiados al portapapeles', 'success');
+                    
+                    // Cambiar texto del botón temporalmente
+                    const originalText = this.innerHTML;
+                    this.innerHTML = '<i class="fas fa-check me-2"></i>¡Copiado!';
+                    setTimeout(() => {
+                        this.innerHTML = originalText;
+                    }, 2000);
+                }).catch(err => {
+                    console.error('Error al copiar:', err);
+                    showNotification('Error al copiar. Intenta manualmente.', 'warning');
+                });
+            });
+        }
+        
+        // CONFIRMACIÓN ANTES DE CANCELAR PEDIDO
+        const cancelarPedidoLinks = document.querySelectorAll('a[href*="cancelar_pedido"]');
+        cancelarPedidoLinks.forEach(link => {
+            link.addEventListener('click', function(e) {
+                if (!confirm('¿Estás seguro de cancelar este pedido? Esta acción no se puede deshacer.')) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+        });
+        
+        // Tooltips
+        $('[data-bs-toggle="tooltip"]').tooltip();
+    });
+</script>
+
+<!-- Estilos  -->
+<style>
+    .table th {
+        font-weight: 600;
+        border-bottom: 2px solid #dee2e6;
+        color: #495057;
+    }
+    
+    .table td {
+        vertical-align: middle;
+        padding: 1rem 0.75rem;
+    }
+    
+    .badge {
+        font-size: 0.85rem;
+        padding: 0.35em 0.65em;
+    }
+    
+    .alert {
+        border-radius: 8px;
+        padding: 15px;
+        border-left: 4px solid;
+    }
+    
+    .alert-success {
+        background-color: #d1e7dd;
+        border-left-color: #0f5132;
+    }
+    
+    .alert-info {
+        background-color: #cff4fc;
+        border-left-color: #055160;
+    }
+    
+    .alert-warning {
+        background-color: #fff3cd;
+        border-left-color: #664d03;
+    }
+    
+    .btn-outline-primary:hover, .btn-outline-secondary:hover {
+        transform: translateY(-1px);
+        transition: all 0.2s ease;
+    }
+    
+    .btn-primary {
+        font-weight: 600;
+        padding: 10px 20px;
+    }
+    
+    .rounded {
+        border-radius: 10px !important;
+    }
+    
+    .bg-light {
+        background-color: #f8f9fa !important;
+    }
+    
+    /* Estilos para el comprobante */
+    .card.border-primary {
+        border-width: 2px !important;
+    }
+    
+    /* Para copiar datos */
+    .user-select-all {
+        user-select: all;
+        -webkit-user-select: all;
+        -moz-user-select: all;
+        -ms-user-select: all;
+    }
+    
+    /* Vista previa del archivo */
+    #filePreview {
+        max-width: 100%;
+        border: 2px dashed #dee2e6;
+    }
+    
+    /* Animación para botones */
+    .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+</style>
+{% endblock %}

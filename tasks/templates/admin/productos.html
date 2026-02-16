@@ -1,0 +1,359 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Productos {% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-box-open me-2"></i>Gestión de Productos
+{% endblock %}
+
+{% block admin_subtitle %}
+Administra los productos del sistema • {{ productos|length }} productos
+{% endblock %}
+
+{% block admin_content %}
+<!-- Barra de herramientas -->
+<div class="admin-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
+        <div class="mb-3 mb-md-0">
+            <h5 class="fw-bold mb-2">Todos los Productos</h5>
+
+        </div>
+        
+        <div class="d-flex gap-2">
+            <!-- Barra de búsqueda -->
+            <div class="input-group" style="width: 250px;">
+                <input type="text" class="form-control" placeholder="Buscar producto..." id="searchProducts">
+                <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+            
+            <!-- Botón nuevo producto -->
+            <a href="{% url 'crear_producto' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>Nuevo Producto
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de productos -->
+<div class="admin-card">
+    <div class="table-responsive">
+        <table class="table table-hover" id="productsTable">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Imagen</th>
+                    <th>Nombre</th>
+                    <th>Categoría</th>
+                    <th style="width: 120px;">Precio</th>
+                    <th style="width: 100px;">Stock</th>
+                    <th style="width: 120px;">Estado</th>
+                    <th style="width: 150px;" class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in productos %}
+                <tr data-product-id="{{ p.id }}" class="product-row">
+                    <td>
+                        {% if p.image %}
+                            <img src="{{ p.image.url }}" alt="{{ p.name }}" 
+                                 class="rounded" style="width: 60px; height: 60px; object-fit: cover;">
+                        {% else %}
+                            <div class="no-image-placeholder rounded d-flex align-items-center justify-content-center" 
+                                 style="width: 60px; height: 60px; background-color: #f8f9fa; color: #6c757d;">
+                                <i class="fas fa-image"></i>
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-bold">{{ p.name }}</div>
+                        {% if p.brand %}
+                        <small class="text-muted">{{ p.brand }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.category %}
+                        <span class="category-badge">
+                            {{ p.category.name }}
+                        </span>
+                        {% else %}
+                        <span class="text-muted">Sin categoría</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="fw-bold text-success">${{ p.price }}</span>
+                    </td>
+                    <td>
+                        <div class="stock-indicator">
+                            {% if p.stock > 10 %}
+                                <span class="badge bg-success">{{ p.stock }} unidades</span>
+                            {% elif p.stock > 0 %}
+                                <span class="badge bg-warning">{{ p.stock }} unidades</span>
+                            {% else %}
+                                <span class="badge bg-danger">Agotado</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="status-indicator me-2 {% if p.is_active %}active{% else %}inactive{% endif %}"></div>
+                            <span class="status-badge {% if p.is_active %}active-status{% else %}inactive-status{% endif %}">
+                                {{ p.is_active|yesno:"Activo,Inactivo" }}
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <!-- Editar -->
+                            <a href="{% url 'editar_producto' p.id %}" class="btn btn-outline-primary" 
+                               data-bs-toggle="tooltip" title="Editar producto">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            
+                            <!-- Eliminar -->
+                            <a href="{% url 'eliminar_producto' p.id %}" class="btn btn-outline-danger" 
+                               data-bs-toggle="tooltip" title="Eliminar producto"
+                               onclick="return confirm('¿Estás seguro de eliminar este producto?')">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-5">
+                        <div class="empty-state">
+                            <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No hay productos</h5>
+                            <p class="text-muted mb-4">Aún no hay productos en el sistema.</p>
+                            <a href="{% url 'crear_producto' %}" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>Crear Primer Producto
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Paginación -->
+    {% if productos.has_other_pages %}
+    <div class="card-footer border-0 bg-white">
+        <nav aria-label="Navegación de productos">
+            <ul class="pagination justify-content-center mb-0">
+                {% if productos.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ productos.previous_page_number }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% for i in productos.paginator.page_range %}
+                    {% if productos.number == i %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ i }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ i }}">{{ i }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if productos.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ productos.next_page_number }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Búsqueda en tiempo real
+    document.getElementById('searchProducts').addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const rows = document.querySelectorAll('#productsTable tbody tr.product-row');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(searchTerm)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+    
+    // Función para ver detalles del producto 
+    function viewProductDetails(productId) {
+        
+        alert('Ver detalles del producto ID: ' + productId);
+        
+    }
+    
+    // Botón de búsqueda
+    document.getElementById('searchButton').addEventListener('click', function() {
+        const searchTerm = document.getElementById('searchProducts').value.toLowerCase();
+        const rows = document.querySelectorAll('#productsTable tbody tr.product-row');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(searchTerm)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+    
+    // Permitir buscar con Enter
+    document.getElementById('searchProducts').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            document.getElementById('searchButton').click();
+        }
+    });
+    
+    // Inicializar tooltips
+    document.addEventListener('DOMContentLoaded', function() {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+</script>
+
+<style>
+    /* Placeholder para imagen faltante */
+    .no-image-placeholder {
+        border: 1px solid #dee2e6;
+    }
+    
+    /* Badge de categoría */
+    .category-badge {
+        padding: 0.3rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        background: rgba(52, 152, 219, 0.1);
+        color: #3498db;
+        border: 1px solid rgba(52, 152, 219, 0.2);
+        display: inline-block;
+    }
+    
+    /* Indicador de stock */
+    .stock-indicator .badge {
+        padding: 0.4rem 0.8rem;
+        font-size: 0.85rem;
+        font-weight: 500;
+        border-radius: 20px;
+    }
+    
+    /* Indicador de estado (igual que en usuarios) */
+    .status-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    
+    .status-indicator.active {
+        background-color: #2ecc71;
+        box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.3);
+    }
+    
+    .status-indicator.inactive {
+        background-color: #e74c3c;
+        box-shadow: 0 0 0 2px rgba(231, 76, 60, 0.3);
+    }
+    
+    .status-badge {
+        padding: 0.3rem 0.6rem;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    .active-status {
+        background: rgba(46, 204, 113, 0.1);
+        color: #27ae60;
+    }
+    
+    .inactive-status {
+        background: rgba(231, 76, 60, 0.1);
+        color: #c0392b;
+    }
+    
+    /* Animaciones para filas */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .product-row {
+        animation: fadeIn 0.3s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .product-row:nth-child(1) { animation-delay: 0.1s; }
+    .product-row:nth-child(2) { animation-delay: 0.2s; }
+    .product-row:nth-child(3) { animation-delay: 0.3s; }
+    .product-row:nth-child(4) { animation-delay: 0.4s; }
+    .product-row:nth-child(5) { animation-delay: 0.5s; }
+    
+    /* Estilo para el estado vacío */
+    .empty-state {
+        padding: 3rem 1rem;
+        text-align: center;
+    }
+    
+    /* Botones de acción */
+    .btn-group-sm .btn {
+        padding: 0.3rem 0.5rem;
+        border-radius: 6px !important;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .admin-card .d-flex {
+            flex-direction: column;
+            align-items: stretch !important;
+        }
+        
+        .admin-card .d-flex > div {
+            margin-bottom: 1rem;
+        }
+        
+        .input-group {
+            width: 100% !important;
+        }
+        
+        .table-responsive {
+            font-size: 0.85rem;
+        }
+        
+        .category-badge, .status-badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+        }
+        
+        .stock-indicator .badge {
+            font-size: 0.75rem;
+            padding: 0.3rem 0.6rem;
+        }
+        
+        .btn-group-sm .btn {
+            padding: 0.2rem 0.4rem;
+        }
+    }
+</style>
+{% endblock %}

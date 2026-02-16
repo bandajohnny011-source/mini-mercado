@@ -1,0 +1,388 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Mi Perfil{% endblock %}
+
+{% block content %}
+
+    <div class="row">
+        <!--  Información del perfil -->
+        <div class="col-lg-4 mb-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-primary text-white border-0 rounded-top-4 py-4">
+                    <div class="text-center">
+                        <div class="bg-white bg-opacity-25 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" 
+                            style="width: 80px; height: 80px;">
+                            <i class="fas fa-user-circle fa-2x text-white"></i>
+                        </div>
+                        <h3 class="fw-bold mb-1">{{ user.get_full_name|default:user.username }}</h3>
+                        <span class="badge {% if user.role == 'administrador' %}bg-warning{% else %}bg-info{% endif %}">
+                            {{ user.get_role_display }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="card-body p-4">
+                    <!-- Información de la cuenta -->
+                    <h5 class="fw-semibold text-primary mb-3">
+                        <i class="fas fa-info-circle me-2"></i>Información de la Cuenta
+                    </h5>
+                    
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-user text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Usuario</small>
+                                <strong>{{ user.username }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-envelope text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Correo Electrónico</small>
+                                <strong>{{ user.email|default:"No especificado" }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-calendar-alt text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Miembro desde</small>
+                                <strong>{{ user.date_joined|date:"d/m/Y" }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-sign-in-alt text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Último acceso</small>
+                                <strong>{{ user.last_login|date:"d/m/Y H:i"|default:"Nunca" }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-toggle-on text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Estado de la cuenta</small>
+                                <span class="badge {% if user.is_active %}bg-success{% else %}bg-danger{% endif %}">
+                                    {{ user.is_active|yesno:"Activa,Inactiva" }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Información de contacto -->
+                    <h5 class="fw-semibold text-primary mb-3">
+                        <i class="fas fa-address-card me-2"></i>Información de Contacto
+                    </h5>
+                    
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-phone text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Teléfono</small>
+                                <strong>{{ user.phone|default:"No especificado" }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-start mb-2">
+                            <i class="fas fa-map-marker-alt text-muted me-3 mt-1"></i>
+                            <div>
+                                <small class="text-muted d-block">Dirección</small>
+                                <strong>{{ user.address|default:"No especificada"|linebreaksbr }}</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-id-card text-muted me-3"></i>
+                            <div>
+                                <small class="text-muted d-block">Identificación</small>
+                                <strong>{{ user.id_type }} {{ user.id_number }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Columna derecha - Contenido principal -->
+        <div class="col-lg-8">
+            <!-- Tarjeta de editar perfil -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white border-0 rounded-top-4 py-3">
+                    <h4 class="fw-bold mb-0">
+                        <i class="fas fa-edit me-2 text-primary"></i>Editar Información Personal
+                    </h4>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="POST" action="{% url 'editar_perfil' %}" id="editProfileForm">
+                        {% csrf_token %}
+                        
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Nombre</label>
+                                <input type="text" name="first_name" class="form-control" 
+                                    value="{{ user.first_name }}" placeholder="Tu nombre">
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Apellido</label>
+                                <input type="text" name="last_name" class="form-control" 
+                                    value="{{ user.last_name }}" placeholder="Tu apellido">
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Correo Electrónico</label>
+                                <input type="email" name="email" class="form-control" 
+                                    value="{{ user.email }}" placeholder="tu@email.com" required>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Teléfono</label>
+                                <input type="tel" name="phone" class="form-control" 
+                                    value="{{ user.phone|default:'' }}" placeholder="0412-123-4567">
+                            </div>
+                            
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Dirección</label>
+                                <textarea name="address" class="form-control" rows="3" 
+                                        placeholder="Tu dirección completa">{{ user.address|default:'' }}</textarea>
+                            </div>
+                            
+                            <div class="col-12 mt-3">
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg">
+                                        <i class="fas fa-save me-2"></i>Guardar Cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Tarjeta de cambiar contraseña -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white border-0 rounded-top-4 py-3">
+                    <h4 class="fw-bold mb-0">
+                        <i class="fas fa-key me-2 text-warning"></i>Cambiar Contraseña
+                    </h4>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="POST" action="{% url 'cambiar_password' %}" id="changePasswordForm">
+                        {% csrf_token %}
+                        
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Contraseña Actual</label>
+                                <div class="input-group">
+                                    <input type="password" name="old_password" class="form-control" 
+                                        placeholder="Ingresa tu contraseña actual" required>
+                                    <button class="btn btn-outline-secondary" type="button" 
+                                            onclick="togglePassword(this.previousElementSibling, this)">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Nueva Contraseña</label>
+                                <div class="input-group">
+                                    <input type="password" name="new_password1" class="form-control" 
+                                        placeholder="Nueva contraseña" required>
+                                    <button class="btn btn-outline-secondary" type="button" 
+                                            onclick="togglePassword(this.previousElementSibling, this)">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Confirmar Contraseña</label>
+                                <div class="input-group">
+                                    <input type="password" name="new_password2" class="form-control" 
+                                        placeholder="Repite la nueva contraseña" required>
+                                    <button class="btn btn-outline-secondary" type="button" 
+                                            onclick="togglePassword(this.previousElementSibling, this)">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="col-12">
+                                <div class="alert alert-info small mb-0">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    La contraseña debe tener al menos 8 caracteres y no puede ser similar a tu información personal.
+                                </div>
+                            </div>
+                            
+                            <div class="col-12 mt-3">
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-warning btn-lg">
+                                        <i class="fas fa-key me-2"></i>Cambiar Contraseña
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación -->
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar Cambios</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    ¿Estás seguro de que deseas guardar los cambios?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="confirmSave">Sí, Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Mostrar/ocultar contraseña
+    function togglePassword(input, button) {
+        const icon = button.querySelector('i');
+        
+        if (input.type === "password") {
+            input.type = "text";
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = "password";
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+    
+ 
+    // Validación del formulario de perfil
+    document.getElementById('editProfileForm').addEventListener('submit', function(e) {
+        const email = this.querySelector('input[name="email"]').value.trim();
+        const phone = this.querySelector('input[name="phone"]').value.trim();
+        
+        if (!email) {
+            e.preventDefault();
+            alert('El correo electrónico es obligatorio.');
+            return false;
+        }
+        
+        // Validar formato de email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            e.preventDefault();
+            alert('Por favor ingresa un correo electrónico válido.');
+            return false;
+        }
+        
+        // Mostrar loading en el botón
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Guardando...';
+        
+        // Restaurar después de 5 segundos si hay error
+        setTimeout(function() {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+        }, 5000);
+    });
+    
+    // Validación del formulario de contraseña
+    document.getElementById('changePasswordForm').addEventListener('submit', function(e) {
+        const newPassword1 = this.querySelector('input[name="new_password1"]').value;
+        const newPassword2 = this.querySelector('input[name="new_password2"]').value;
+        
+        if (newPassword1 !== newPassword2) {
+            e.preventDefault();
+            alert('Las contraseñas nuevas no coinciden. Por favor verifica.');
+            return false;
+        }
+        
+        if (newPassword1.length < 8) {
+            e.preventDefault();
+            alert('La contraseña debe tener al menos 8 caracteres.');
+            return false;
+        }
+        
+        // Mostrar loading en el botón
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Cambiando...';
+        
+        // Restaurar después de 5 segundos si hay error
+        setTimeout(function() {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+        }, 5000);
+    });
+    
+</script>
+
+<style>
+    .card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1) !important;
+    }
+    
+    .badge {
+        font-size: 0.85em;
+        padding: 0.4em 0.8em;
+    }
+    
+    .table-hover tbody tr:hover {
+        background-color: rgba(13, 110, 253, 0.05);
+    }
+    
+    .input-group-text {
+        background-color: #f8f9fa;
+    }
+    
+    .modal-content {
+        border: none;
+        border-radius: 1rem;
+    }
+    
+    /* Animaciones */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .card {
+        animation: fadeIn 0.5s ease-out;
+    }
+    
+    /* Estilo para los campos del formulario */
+    .form-control:focus, .form-select:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+    
+    /* Estilo para los iconos de información */
+    i.fa-user, i.fa-envelope, i.fa-phone, i.fa-map-marker-alt, i.fa-id-card {
+        min-width: 20px;
+        text-align: center;
+    }
+</style>
+{% endblock %}

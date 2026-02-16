@@ -1,0 +1,61 @@
+# Environment variables - NUNCA subir estos archivos (CONTINENE CLAVES SECRETAS)
+.env
+.env.local
+.env.production
+.env.development
+.env.staging
+
+# Django
+*.log
+*.pot
+*.pyc
+__pycache__/
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+static_root/
+
+# Archivos de base de datos
+*.sql
+*.sqlite3
+
+# Archivos de Python
+*.py[cod]
+*.so
+.Python
+venv/
+env/
+ENV/
+myenv/
+virtualenv/
+
+# Archivos de migraciones (pero no el __init__.py)
+tasks/migrations/*.py
+!tasks/migrations/__init__.py
+
+# Archivos de IDE/editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Archivos de testing
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Archivos de subida de usuarios
+/media/
+/media/*
+
+# Archivos estáticos recolectados
+/staticfiles/
+
+# Archivos de caché
+*.cache
+.cache/

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {  
+            font-family: Arial,
+            sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #27ae60, #219653); 
+                  color: white; padding: 40px; text-align: center; border-radius: 10px 10px 0 0; }
+        .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px; }
+        .btn-comprar { background: #3498db; color: white; padding: 14px 28px; 
+                       text-decoration: none; border-radius: 5px; display: inline-block; 
+                       font-weight: bold; font-size: 16px; }
+        .footer { text-align: center; color: #6c757d; font-size: 12px; margin-top: 30px; }
+        .features { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 30px 0; }
+        .feature { background: white; padding: 20px; border-radius: 8px; text-align: center; 
+                   box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .feature-icon { font-size: 30px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1> ¡Bienvenido a Mini Mercado!</h1>
+            <p>Tu cuenta ha sido verificada exitosamente</p>
+        </div>
+        
+        <div class="content">
+            <p>Hola <strong>{{ nombre }}</strong>,</p>
+            
+            <p>¡Felicidades! Tu cuenta en <strong>Mini Mercado</strong> ha sido verificada y está completamente activa.</p>
+            
+            <div class="features">
+                <div class="feature">
+                    <div class="feature-icon">🛒</div>
+                    <h3>Compras Fáciles</h3>
+                    <p>Navega por nuestro catálogo y compra desde casa</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon"></div>
+                    <h3>Entrega Rápida</h3>
+                    <p>Recibe tus productos en la puerta de tu hogar</p>
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="http://localhost:8000/productos/" class="btn-comprar">
+                     Comenzar a Comprar
+                </a>
+            </div>
+            
+            <p>Ahora puedes:</p>
+            <ul>
+                <li>Realizar pedidos en línea</li>
+                <li>Seguir tus pedidos en tiempo real</li>
+                <li>Ver tu historial de compras</li>
+                <li>Recibir ofertas exclusivas</li>
+            </ul>
+            
+            <p>Si necesitas ayuda, contáctanos a soporte@minimercado.com</p>
+            
+            <p>¡Gracias por elegirnos!<br>
+            <strong>El equipo de Mini Mercado</strong></p>
+        </div>
+        
+        <div class="footer">
+            <p>Este correo fue enviado a {{ email }}</p>
+            <p>© {% now "Y" %} Mini Mercado. Todos los derechos reservados.</p>
+        </div>
+    </div>
+</body>
+</html>

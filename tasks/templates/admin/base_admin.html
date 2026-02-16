@@ -1,0 +1,406 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Panel Admin{% endblock %}
+
+{% block extra_css %}
+
+        <style>
+                :root {
+                    --sidebar-width: 250px;
+                    --sidebar-bg: #2c3e50;
+                    --sidebar-active: #3498db;
+                    --header-height: 70px;
+                }
+                
+                .admin-wrapper {
+                    min-height: 100vh;
+                    background-color: #f8f9fa;
+                }
+                
+                /* Sidebar */
+                .admin-sidebar {
+                    width: var(--sidebar-width);
+                    background: var(--sidebar-bg);
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    height: 100vh;
+                    z-index: 1000;
+                    transition: all 0.3s;
+                    box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+                }
+                
+                .admin-sidebar .logo {
+                    padding: 1.5rem;
+                    text-align: center;
+                    border-bottom: 1px solid rgba(255,255,255,0.1);
+                }
+                
+                .admin-sidebar .logo h4 {
+                    color: white;
+                    margin: 0;
+                    font-weight: 700;
+                }
+                
+                .admin-sidebar .logo span {
+                    color: var(--sidebar-active);
+                }
+                
+                .admin-sidebar .nav-link {
+                    color: rgba(255,255,255,0.8);
+                    padding: 0.8rem 1.5rem;
+                    margin: 0.2rem 1rem;
+                    border-radius: 8px;
+                    transition: all 0.3s;
+                    display: flex;
+                    align-items: center;
+                }
+                
+                .admin-sidebar .nav-link:hover {
+                    color: white;
+                    background: rgba(255,255,255,0.1);
+                    transform: translateX(5px);
+                }
+                
+                .admin-sidebar .nav-link.active {
+                    color: white;
+                    background: var(--sidebar-active);
+                    box-shadow: 0 4px 6px rgba(52, 152, 219, 0.3);
+                }
+                
+                .admin-sidebar .nav-link i {
+                    width: 20px;
+                    margin-right: 10px;
+                    text-align: center;
+                }
+                
+                .sidebar-footer {
+                    position: absolute;
+                    bottom: 0;
+                    width: 100%;
+                    padding: 1rem;
+                    border-top: 1px solid rgba(255,255,255,0.1);
+                    text-align: center;
+                    color: rgba(255,255,255,0.6);
+                    font-size: 0.85rem;
+                }
+                
+                /* Contenido principal */
+                .admin-main {
+                    margin-left: var(--sidebar-width);
+                    padding: 20px;
+                    min-height: 100vh;
+                }
+                
+                /* Header */
+                .admin-header {
+                    background: white;
+                    padding: 1rem 1.5rem;
+                    border-radius: 12px;
+                    margin-bottom: 1.5rem;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
+                
+                .admin-header .user-info {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                
+                .admin-header .user-avatar {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 50%;
+                    background: var(--sidebar-active);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: white;
+                    font-weight: bold;
+                }
+                
+                /* Tarjetas de dashboard */
+                .admin-card {
+                    background: white;
+                    border-radius: 12px;
+                    padding: 1.5rem;
+                    margin-bottom: 1.5rem;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+                    transition: transform 0.3s, box-shadow 0.3s;
+                    border: none;
+                }
+                
+                .admin-card:hover {
+                    transform: translateY(-5px);
+                    box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+                }
+                
+                .admin-card .card-icon {
+                    width: 60px;
+                    height: 60px;
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 1.5rem;
+                    margin-bottom: 1rem;
+                }
+                
+                .stat-card .card-icon {
+                    background: rgba(52, 152, 219, 0.1);
+                    color: var(--sidebar-active);
+                }
+                
+                .stat-card.warning .card-icon {
+                    background: rgba(243, 156, 18, 0.1);
+                    color: #f39c12;
+                }
+                
+                .stat-card.success .card-icon {
+                    background: rgba(46, 204, 113, 0.1);
+                    color: #2ecc71;
+                }
+                
+                .stat-card.danger .card-icon {
+                    background: rgba(231, 76, 60, 0.1);
+                    color: #e74c3c;
+                }
+                
+                /* Tablas */
+                .admin-table {
+                    background: white;
+                    border-radius: 12px;
+                    overflow: hidden;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+                }
+                
+                .admin-table .table {
+                    margin-bottom: 0;
+                }
+                
+                .admin-table .table thead {
+                    background: #f8f9fa;
+                }
+                
+                .admin-table .table th {
+                    border: none;
+                    padding: 1rem;
+                    font-weight: 600;
+                    color: #2c3e50;
+                }
+                
+                .admin-table .table td {
+                    border: none;
+                    padding: 1rem;
+                    vertical-align: middle;
+                    border-top: 1px solid #f1f1f1;
+                }
+                
+                .admin-table .table tbody tr:hover {
+                    background: #f8fafc;
+                }
+                
+                /* Botones */
+                .btn-admin {
+                    border-radius: 8px;
+                    padding: 0.5rem 1rem;
+                    font-weight: 500;
+                    transition: all 0.3s;
+                }
+                
+                .btn-admin-primary {
+                    background: var(--sidebar-active);
+                    border: none;
+                    color: white;
+                }
+                
+                .btn-admin-primary:hover {
+                    background: #2980b9;
+                    color: white;
+                    transform: translateY(-2px);
+                    box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+                }
+                
+                /* Badges */
+                .admin-badge {
+                    padding: 0.25rem 0.75rem;
+                    border-radius: 20px;
+                    font-size: 0.85rem;
+                    font-weight: 500;
+                }
+                
+                /* Responsive */
+                @media (max-width: 768px) {
+                    .admin-sidebar {
+                        width: 70px;
+                        overflow: hidden;
+                    }
+                    
+                    .admin-sidebar .logo h4,
+                    .admin-sidebar .nav-link span,
+                    .sidebar-footer {
+                        display: none;
+                    }
+                    
+                    .admin-sidebar .nav-link {
+                        justify-content: center;
+                        margin: 0.2rem;
+                        padding: 0.8rem;
+                    }
+                    
+                    .admin-sidebar .nav-link i {
+                        margin: 0;
+                        font-size: 1.2rem;
+                    }
+                    
+                    .admin-main {
+                        margin-left: 70px;
+                    }
+                    
+                    .admin-header h2 {
+                        font-size: 1.5rem;
+                    }
+                }
+        </style>
+{% endblock %}
+
+
+{% block content %}
+ {% csrf_token %}
+ 
+
+    <div class="admin-wrapper">
+        <!-- Sidebar -->
+        <aside class="admin-sidebar">
+            <div class="logo">
+                
+            </div>
+            
+            <ul class="nav flex-column mt-4">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'administrador' %}active{% endif %}" 
+                    href="{% url 'administrador' %}">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Panel</span>
+                    </a>
+                </li>
+                
+                <li class="nav-item">
+                    <a class="nav-link {% if 'usuarios' in request.resolver_match.url_name %}active{% endif %}" 
+                    href="{% url 'admin_usuarios' %}">
+                        <i class="fas fa-users"></i>
+                        <span>Usuarios</span>
+                    </a>
+                </li>
+                
+                <li class="nav-item">
+                    <a class="nav-link {% if 'productos' in request.resolver_match.url_name %}active{% endif %}" 
+                    href="{% url 'admin_productos' %}">
+                        <i class="fas fa-box-open"></i>
+                        <span>Productos</span>
+                    </a>
+                </li>
+                
+                <li class="nav-item">
+                    <a class="nav-link {% if 'categorias' in request.resolver_match.url_name %}active{% endif %}" 
+                    href="{% url 'admin_categorias' %}">
+                        <i class="fas fa-tags"></i>
+                        <span>Categorías</span>
+                    </a>
+                </li>
+                
+                <li class="nav-item"> 
+                    <a class="nav-link {% if 'pedidos' in request.resolver_match.url_name %}active{% endif %}" 
+                        href="{%  url 'admin_pedidos'%}">
+                        <i class="fas fa-shopping-cart"></i>
+                        <span>Pedidos</span>
+                    </a>
+                </li>
+                
+                <li class="nav-item">
+                    <a class="nav-link {% if 'ventas' in request.resolver_match.url_name %}active{% endif %}" 
+                        href="{% url 'reporte_ventas' %}">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Reportes</span>
+                    </a>
+                </li>
+                
+            </ul>
+            
+        </aside>
+        
+        <!-- Contenido principal -->
+        <main class="admin-main">
+            <!-- Header -->
+            <div class="admin-header">
+                <div>
+                    <h2 class="fw-bold mb-0">
+                        {% block admin_title %}Dashboard{% endblock %}
+                    </h2>
+                    <p class="text-muted mb-0 small">
+                        {% block admin_subtitle %}Panel de administración{% endblock %}
+                    </p>
+                </div>
+                
+                <div class="user-info">
+                    <div class="user-avatar">
+                        {{ user.first_name|first|default:user.username|first|upper }}
+                    </div>
+                    <div>
+                        <div class="fw-bold">{{ user.get_full_name|default:user.username }}</div>
+                        <small class="text-muted">{{ user.get_role_display }}</small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Contenido -->
+            <div class="admin-content">
+                {% block admin_content %}
+                
+
+                
+                
+                {% endblock %}
+            </div>
+        </main>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        // Activar tooltips
+        $(function () {
+            $('[data-bs-toggle="tooltip"]').tooltip();
+        });
+        
+        // Sidebar responsive
+        function toggleSidebar() {
+            const sidebar = document.querySelector('.admin-sidebar');
+            const main = document.querySelector('.admin-main');
+            
+            if (sidebar.style.width === '70px') {
+                sidebar.style.width = '250px';
+                main.style.marginLeft = '250px';
+            } else {
+                sidebar.style.width = '70px';
+                main.style.marginLeft = '70px';
+            }
+        }
+        
+        // Auto-activar elementos del sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            const currentUrl = window.location.pathname;
+            const navLinks = document.querySelectorAll('.admin-sidebar .nav-link');
+            
+            navLinks.forEach(link => {
+                if (link.getAttribute('href') === currentUrl) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    </script>
+{% endblock %}

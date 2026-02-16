@@ -1,0 +1,681 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Gestión de Pedidos{% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-shopping-cart me-2"></i>Gestión de Pedidos
+{% endblock %}
+
+{% block admin_subtitle %}
+Administra y gestiona todos los pedidos del sistema • Total: {{ pedidos.paginator.count }}
+{% endblock %}
+
+{% block admin_content %}
+    <!-- Filtros y búsqueda -->
+    <div class="admin-card mb-4">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <form method="GET" class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Estado</label>
+                        <select name="estado" class="form-select form-select-sm">
+                            <option value="">Todos los estados</option>
+                            <option value="pendiente" {% if request.GET.estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+                            <option value="en proceso" {% if request.GET.estado == 'en proceso' %}selected{% endif %}>En Proceso</option>
+                            <option value="enviado" {% if request.GET.estado == 'enviado' %}selected{% endif %}>Enviado</option>
+                            <option value="entregado" {% if request.GET.estado == 'entregado' %}selected{% endif %}>Entregado</option>
+                            <option value="cancelado" {% if request.GET.estado == 'cancelado' %}selected{% endif %}>Cancelado</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Fecha desde</label>
+                        <input type="date" name="fecha_desde" class="form-control form-control-sm" 
+                            value="{{ request.GET.fecha_desde }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Fecha hasta</label>
+                        <input type="date" name="fecha_hasta" class="form-control form-control-sm" 
+                            value="{{ request.GET.fecha_hasta }}">
+                    </div>
+                    <div class="col-md-6 mt-2">
+                        <input type="text" name="q" class="form-control form-control-sm" 
+                            placeholder="Buscar por cliente o ID..." value="{{ request.GET.q }}">
+                    </div>
+                    <div class="col-md-3 mt-2">
+                        <button type="submit" class="btn btn-admin btn-admin-primary btn-sm w-100">
+                            <i class="fas fa-filter me-1"></i>Filtrar
+                        </button>
+                    </div>
+                    <div class="col-md-3 mt-2">
+                        <a href="{% url 'admin_pedidos' %}" class="btn btn-outline-secondary btn-sm w-100">
+                            <i class="fas fa-redo me-1"></i>Limpiar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estadísticas de filtros -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="admin-card stat-card">
+                <div class="text-center">
+                    <div class="card-icon mb-2">
+                        <i class="fas fa-shopping-cart"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ total_pedidos }}</h4>
+                    <small class="text-muted">Total</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="admin-card stat-card warning">
+                <div class="text-center">
+                    <div class="card-icon mb-2">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ pedidos_pendientes }}</h4>
+                    <small class="text-muted">Pendientes</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="admin-card stat-card info">
+                <div class="text-center">
+                    <div class="card-icon mb-2">
+                        <i class="fas fa-cogs"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ pedidos_proceso }}</h4>
+                    <small class="text-muted">En Proceso</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="admin-card stat-card primary">
+                <div class="text-center">
+                    <div class="card-icon mb-2">
+                        <i class="fas fa-shipping-fast"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ pedidos_enviados }}</h4>
+                    <small class="text-muted">Enviados</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="admin-card stat-card success">
+                <div class="text-center">
+                    <div class="card-icon mb-2">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ pedidos_entregados }}</h4>
+                    <small class="text-muted">Entregados</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="admin-card stat-card danger">
+                <div class="text-center">
+                    <div class="card-icon mb-2">
+                        <i class="fas fa-times-circle"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ pedidos_cancelados }}</h4>
+                    <small class="text-muted">Cancelados</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de pedidos -->
+    <div class="admin-card">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="fw-bold mb-0">
+                <i class="fas fa-list me-2"></i>Lista de Pedidos
+            </h5>
+            <div class="text-muted small">
+                Mostrando {{ pedidos.start_index }} - {{ pedidos.end_index }} de {{ pedidos.paginator.count }}
+            </div>
+        </div>
+        
+        {% if pedidos %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th width="100">Pedido #</th>
+                        <th>Cliente</th>
+                        <th width="120">Fecha</th>
+                        <th width="120">Total</th>
+                        <th width="150">Estado</th>
+                        <th width="150" class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pedido in pedidos %}
+                    <tr class="{% if pedido.order_status == 'pendiente' %}table-warning{% elif pedido.order_status == 'cancelado' %}table-danger{% endif %}">
+                        <td>
+                            <strong class="text-primary">#{{ pedido.id }}</strong>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="user-avatar-small me-2">
+                                    {{ pedido.user.first_name|first|default:pedido.user.username|first|upper }}
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ pedido.user.get_full_name|default:pedido.user.username|truncatechars:20 }}</div>
+                                    <small class="text-muted">{{ pedido.user.email|truncatechars:25 }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <small class="text-muted">{{ pedido.order_date|date:"d/m/Y" }}</small><br>
+                            <small>{{ pedido.order_date|date:"H:i" }}</small>
+                        </td>
+                        <td class="fw-bold text-success">${{ pedido.total_amount|floatformat:2 }}</td>
+                        <td>
+                            <div class="dropdown">
+                                <button class="btn btn-status btn-sm dropdown-toggle {% if pedido.order_status == 'entregado' %}btn-success
+                                            {% elif pedido.order_status == 'enviado' %}btn-primary
+                                            {% elif pedido.order_status == 'en proceso' %}btn-info
+                                            {% elif pedido.order_status == 'cancelado' %}btn-danger
+                                            {% else %}btn-warning{% endif %}" 
+                                        type="button" data-bs-toggle="dropdown"
+                                        data-pedido-id="{{ pedido.id }}"
+                                        data-current-status="{{ pedido.order_status }}">
+                                    {{ pedido.get_order_status_display }}
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item status-option" href="#" data-status="pendiente">
+                                        <i class="fas fa-clock me-2 text-warning"></i>Pendiente
+                                    </a></li>
+                                    <li><a class="dropdown-item status-option" href="#" data-status="en proceso">
+                                        <i class="fas fa-cogs me-2 text-info"></i>En Proceso
+                                    </a></li>
+                                    <li><a class="dropdown-item status-option" href="#" data-status="enviado">
+                                        <i class="fas fa-shipping-fast me-2 text-primary"></i>Enviado
+                                    </a></li>
+                                    <li><a class="dropdown-item status-option" href="#" data-status="entregado">
+                                        <i class="fas fa-check-circle me-2 text-success"></i>Entregado
+                                    </a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item status-option" href="#" data-status="cancelado">
+                                        <i class="fas fa-times-circle me-2 text-danger"></i>Cancelar
+                                    </a></li>
+                                </ul>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'detalle_pedido_admin' pedido.id %}" class="btn btn-outline-primary" 
+                                title="Ver detalles" data-bs-toggle="tooltip">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'seguimiento_pedido_admin' pedido.id %}" class="btn btn-outline-info" 
+                                title="Seguimiento" data-bs-toggle="tooltip">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                </a>
+                                <button class="btn btn-outline-danger delete-pedido" 
+                                        data-pedido-id="{{ pedido.id }}"
+                                        data-pedido-number="#{{ pedido.id }}"
+                                        title="Eliminar" data-bs-toggle="tooltip">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Paginación -->
+        {% if pedidos.has_other_pages %}
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if pedidos.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ pedidos.previous_page_number }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% for num in pedidos.paginator.page_range %}
+                    {% if pedidos.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > pedidos.number|add:'-3' and num < pedidos.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if pedidos.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ pedidos.next_page_number }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-shopping-cart fa-4x text-muted mb-4"></i>
+            <h4 class="text-muted">No se encontraron pedidos</h4>
+            <p class="text-muted mb-4">No hay pedidos que coincidan con los filtros aplicados</p>
+            <a href="{% url 'admin_pedidos' %}" class="btn btn-admin btn-admin-primary">
+                <i class="fas fa-redo me-1"></i>Ver todos los pedidos
+            </a>
+        </div>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        // CSRF token para peticiones AJAX 
+        function getCSRFToken() {
+            // 1. Buscar en input hidden
+            let token = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+            
+            // 2. Buscar en meta tag
+            if (!token) {
+                token = document.querySelector('meta[name="csrf-token"]')?.content;
+            }
+            
+            // 3. Buscar en cookies
+            if (!token) {
+                token = getCookie('csrftoken');
+            }
+            
+            return token;
+        }
+        
+        // Función para obtener cookies
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        // Función para mostrar notificaciones
+        function showNotification(message, type = 'success') {
+            // Eliminar notificaciones anteriores
+            document.querySelectorAll('.alert-notification').forEach(alert => alert.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3 alert-notification`;
+            alert.style.zIndex = '9999';
+            alert.style.minWidth = '300px';
+            alert.innerHTML = `
+                ${type === 'success' ? '<i class="fas fa-check-circle me-2"></i>' : 
+                  type === 'warning' ? '<i class="fas fa-exclamation-triangle me-2"></i>' :
+                  '<i class="fas fa-exclamation-circle me-2"></i>'}
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(alert);
+            
+            // Auto eliminar después de 5 segundos
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.remove();
+                }
+            }, 5000);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('=== Admin Pedidos - JavaScript cargado ===');
+            
+            // Tooltips
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+
+            // ============================================
+            // CAMBIAR ESTADO INDIVIDUAL - VERSIÓN MEJORADA
+            // ============================================
+            document.querySelectorAll('.status-option').forEach(option => {
+                option.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    const status = this.dataset.status;
+                    const dropdown = this.closest('.dropdown');
+                    const button = dropdown.querySelector('.btn-status');
+                    const pedidoId = button.dataset.pedidoId;
+                    
+                    console.log(`Cambiando pedido ${pedidoId} a estado: ${status}`);
+                    
+                    // CERRAR EL DROPDOWN INMEDIATAMENTE
+                    const dropdownInstance = bootstrap.Dropdown.getInstance(button);
+                    if (dropdownInstance) {
+                        dropdownInstance.hide();
+                    } else {
+                        // Si no hay instancia, ocultar manualmente
+                        dropdown.classList.remove('show');
+                        dropdown.querySelector('.dropdown-menu').classList.remove('show');
+                    }
+                    
+                    // Confirmación especial para cancelar
+                    if (status === 'cancelado') {
+                        if (!confirm(`¿Estás seguro de cancelar el pedido #${pedidoId}?`)) {
+                            return;
+                        }
+                    }
+                    
+                    // Llamar a la función para cambiar estado
+                    cambiarEstadoPedido(pedidoId, status, button, dropdown);
+                });
+            });
+
+            // Función para cambiar estado de pedido (AJAX)
+            async function cambiarEstadoPedido(pedidoId, nuevoEstado, buttonElement, dropdownElement) {
+                const csrfToken = getCSRFToken();
+                
+                if (!csrfToken) {
+                    showNotification('Error de seguridad. Recarga la página.', 'danger');
+                    return;
+                }
+                
+                // Crear FormData para enviar
+                const formData = new FormData();
+                formData.append('estado', nuevoEstado);
+                formData.append('confirmar', 'true');
+                
+                // Mostrar indicador de carga en el botón
+                const originalHtml = buttonElement.innerHTML;
+                buttonElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                buttonElement.disabled = true;
+                
+                try {
+                    const response = await fetch(`/administrador/pedidos/${pedidoId}/actualizar-estado/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    // Restaurar botón
+                    buttonElement.disabled = false;
+                    
+                    if (data.success) {
+                        // Actualizar interfaz
+                        actualizarUIEstado(pedidoId, nuevoEstado, data, buttonElement);
+                        showNotification(data.message, 'success');
+                    } else {
+                        // Si hay error, restaurar contenido original
+                        buttonElement.innerHTML = originalHtml;
+                        showNotification(data.message, 'danger');
+                        
+                        // Si necesita confirmación, volver a mostrar el dropdown
+                        if (data.needs_confirmation && confirm(data.message)) {
+                            // Reintentar con confirmación
+                            formData.set('confirmar', 'true');
+                            cambiarEstadoPedido(pedidoId, nuevoEstado, buttonElement, dropdownElement);
+                        }
+                    }
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    // Restaurar botón en caso de error
+                    buttonElement.disabled = false;
+                    buttonElement.innerHTML = originalHtml;
+                    showNotification('Error al actualizar el estado', 'danger');
+                }
+            }
+
+            // Función para actualizar la interfaz después de cambiar estado
+            function actualizarUIEstado(pedidoId, nuevoEstado, data, buttonElement) {
+                if (buttonElement) {
+                    // Diccionario de estados para mostrar
+                    const estadosDisplay = {
+                        'pendiente': 'Pendiente',
+                        'en proceso': 'En Proceso',
+                        'enviado': 'Enviado',
+                        'entregado': 'Entregado',
+                        'cancelado': 'Cancelado'
+                    };
+                    
+                    // Diccionario de clases CSS
+                    const estadosClases = {
+                        'pendiente': 'warning',
+                        'en proceso': 'info',
+                        'enviado': 'primary',
+                        'entregado': 'success',
+                        'cancelado': 'danger'
+                    };
+                    
+                    const statusText = estadosDisplay[nuevoEstado] || nuevoEstado;
+                    const colorClass = estadosClases[nuevoEstado] || 'warning';
+                    
+                    // Actualizar clases del botón
+                    buttonElement.className = 'btn btn-status btn-sm dropdown-toggle ';
+                    if (colorClass === 'success') buttonElement.className += 'btn-success';
+                    else if (colorClass === 'primary') buttonElement.className += 'btn-primary';
+                    else if (colorClass === 'info') buttonElement.className += 'btn-info';
+                    else if (colorClass === 'danger') buttonElement.className += 'btn-danger';
+                    else buttonElement.className += 'btn-warning';
+                    
+                    buttonElement.innerHTML = statusText;
+                    buttonElement.dataset.currentStatus = nuevoEstado;
+                    
+                    // Actualizar fila de la tabla
+                    const row = buttonElement.closest('tr');
+                    if (nuevoEstado === 'cancelado') {
+                        row.classList.add('table-danger');
+                        row.classList.remove('table-warning');
+                    } else if (nuevoEstado === 'pendiente') {
+                        row.classList.add('table-warning');
+                        row.classList.remove('table-danger');
+                    } else {
+                        row.classList.remove('table-warning', 'table-danger');
+                    }
+                    
+                    // Si hay filtro aplicado por estado, posiblemente ocultar la fila
+                    const estadoFiltro = document.querySelector('select[name="estado"]')?.value;
+                    if (estadoFiltro && estadoFiltro !== '' && estadoFiltro !== nuevoEstado) {
+                        // animar y ocultar la fila si el estado no coincide con el filtro
+                        row.style.transition = 'opacity 0.5s, height 0.5s, padding 0.5s, margin 0.5s';
+                        row.style.opacity = '0';
+                        row.style.height = '0';
+                        row.style.padding = '0';
+                        row.style.margin = '0';
+                        row.style.overflow = 'hidden';
+                        
+                        setTimeout(() => {
+                            row.remove();
+                            showNotification('Pedido actualizado y removido de la lista filtrada', 'info');
+                        }, 500);
+                    }
+                }
+            }
+
+            // Eliminar pedido individual (simulación)
+            document.querySelectorAll('.delete-pedido').forEach(button => {
+                button.addEventListener('click', function() {
+                    const pedidoId = this.dataset.pedidoId;
+                    const pedidoNumber = this.dataset.pedidoNumber;
+                    
+                    if (confirm(`¿Estás seguro de eliminar ${pedidoNumber}? Esta acción no se puede deshacer.`)) {
+                        console.log(`Eliminando pedido ${pedidoId}`);
+                        
+                        // Simular eliminación
+                        const row = this.closest('tr');
+                        row.style.opacity = '0.5';
+                        
+                        setTimeout(() => {
+                            row.remove();
+                            showNotification(`Pedido ${pedidoNumber} eliminado correctamente`, 'success');
+                        }, 500);
+                    }
+                });
+            });
+            
+            // ============================================
+            // MEJORAR COMPORTAMIENTO DE DROPDOWNS
+            // ============================================
+            
+            // Cerrar otros dropdowns cuando se abre uno
+            document.querySelectorAll('.dropdown-toggle').forEach(toggle => {
+                toggle.addEventListener('click', function(e) {
+                    // Cerrar otros dropdowns abiertos
+                    document.querySelectorAll('.dropdown.show').forEach(dropdown => {
+                        if (dropdown !== this.closest('.dropdown')) {
+                            const otherToggle = dropdown.querySelector('.dropdown-toggle');
+                            const otherInstance = bootstrap.Dropdown.getInstance(otherToggle);
+                            if (otherInstance) {
+                                otherInstance.hide();
+                            }
+                        }
+                    });
+                });
+            });
+            
+            // Cerrar dropdown al hacer clic fuera
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.dropdown')) {
+                    document.querySelectorAll('.dropdown.show').forEach(dropdown => {
+                        const toggle = dropdown.querySelector('.dropdown-toggle');
+                        const instance = bootstrap.Dropdown.getInstance(toggle);
+                        if (instance) {
+                            instance.hide();
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+
+    <style>
+        /* Estilos específicos para gestión de pedidos */
+        .btn-status {
+            min-width: 110px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .btn-status:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
+        .table th {
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .table td {
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+        
+        .user-avatar-small {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        
+        .stat-card .card-icon {
+            width: 50px;
+            height: 50px;
+            margin: 0 auto 1rem;
+        }
+        
+        .stat-card.info .card-icon {
+            background: rgba(52, 152, 219, 0.1);
+            color: #3498db;
+        }
+        
+        .stat-card.primary .card-icon {
+            background: rgba(52, 152, 219, 0.1);
+            color: #3498db;
+        }
+        
+        /* Animaciones */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .admin-card {
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        /* Transición suave para filas */
+        tr {
+            transition: all 0.3s ease;
+        }
+        
+        /* Hover effects */
+        .table-hover tbody tr:hover {
+            background-color: rgba(52, 152, 219, 0.05);
+            transition: background-color 0.2s;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .stat-card h4 {
+                font-size: 1.2rem;
+            }
+            
+            .table-responsive {
+                font-size: 0.8rem;
+            }
+            
+            .btn-group-sm > .btn {
+                padding: 0.2rem 0.4rem;
+            }
+            
+            .btn-status {
+                min-width: 90px;
+                font-size: 0.75rem;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .admin-card {
+                padding: 1rem;
+            }
+            
+            .table th, .table td {
+                padding: 0.5rem;
+            }
+            
+            .user-avatar-small {
+                width: 28px;
+                height: 28px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+{% endblock %}

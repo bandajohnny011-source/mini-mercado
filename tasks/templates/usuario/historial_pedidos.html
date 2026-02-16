@@ -1,0 +1,475 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Mis Pedidos{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Encabezado -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
+                <div>
+                    <h1 class="fw-bold mb-2">
+                        <i class="fas fa-history me-2 text-primary"></i>Mis Pedidos
+                    </h1>
+                    <p class="text-muted mb-0">Consulta el historial de todas tus compras</p>
+                </div>
+                <div class="mt-3 mt-md-0">
+                    <a href="{% url 'index' %}" class="btn btn-outline-primary">
+                        <i class="fas fa-shopping-cart me-2"></i>Seguir Comprando
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtros y estadísticas -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-3">
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="?estado=" class="btn btn-outline-primary btn-sm {% if not request.GET.estado %}active{% endif %}">
+                            Todos
+                        </a>
+                        <a href="?estado=pendiente" class="btn btn-outline-warning btn-sm {% if request.GET.estado == 'pendiente' %}active{% endif %}">
+                            Pendientes
+                        </a>
+                        <a href="?estado=en proceso" class="btn btn-outline-info btn-sm {% if request.GET.estado == 'en proceso' %}active{% endif %}">
+                            En Proceso
+                        </a>
+                        <a href="?estado=enviado" class="btn btn-outline-primary btn-sm {% if request.GET.estado == 'enviado' %}active{% endif %}">
+                            Enviados
+                        </a>
+                        <a href="?estado=entregado" class="btn btn-outline-success btn-sm {% if request.GET.estado == 'entregado' %}active{% endif %}">
+                            Entregados
+                        </a>
+                        <a href="?estado=cancelado" class="btn btn-outline-danger btn-sm {% if request.GET.estado == 'cancelado' %}active{% endif %}">
+                            Cancelados
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lista de pedidos -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-0">
+                    {% if pedidos %}
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Pedido #</th>
+                                    <th>Fecha</th>
+                                    <th>Productos</th>
+                                    <th>Total</th>
+                                    <th>Estado</th>
+                                    <th class="text-end pe-4">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for pedido in pedidos %}
+                                <tr class="align-middle">
+                                    <td class="ps-4">
+                                        <div>
+                                            <strong class="d-block">#{{ pedido.id }}</strong>
+                                            <small class="text-muted">Ref: {{ pedido.id|stringformat:"06d" }}</small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div>
+                                            <strong>{{ pedido.order_date|date:"d/m/Y" }}</strong>
+                                            <small class="d-block text-muted">{{ pedido.order_date|date:"H:i" }}</small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div>
+                                            <span class="d-block">{{ pedido.details.count }} producto{{ pedido.details.count|pluralize }}</span>
+                                            <small class="text-muted">
+                                                {% with first_product=pedido.details.first %}
+                                                    {{ first_product.product.name|truncatechars:30 }}
+                                                    {% if pedido.details.count > 1 %}
+                                                    +{{ pedido.details.count|add:"-1" }} más
+                                                    {% endif %}
+                                                {% endwith %}
+                                            </small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <strong class="text-success">${{ pedido.total_amount }}</strong>
+                                    </td>
+                                    <td>
+                                        <span class="badge rounded-pill py-2 px-3 
+                                            {% if pedido.order_status == 'entregado' %}bg-success
+                                            {% elif pedido.order_status == 'enviado' %}bg-primary
+                                            {% elif pedido.order_status == 'en proceso' %}bg-info
+                                            {% elif pedido.order_status == 'pendiente' %}bg-warning
+                                            {% else %}bg-danger{% endif %}">
+                                            <i class="fas 
+                                                {% if pedido.order_status == 'entregado' %}fa-check-circle
+                                                {% elif pedido.order_status == 'enviado' %}fa-shipping-fast
+                                                {% elif pedido.order_status == 'en proceso' %}fa-cogs
+                                                {% elif pedido.order_status == 'pendiente' %}fa-clock
+                                                {% else %}fa-times-circle{% endif %} me-1"></i>
+                                            {{ pedido.get_order_status_display }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-primary">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a href="{% url 'seguimiento_pedido' pedido.id %}" class="btn btn-outline-info">
+                                                <i class="fas fa-truck"></i>
+                                            </a>
+                                            {% if pedido.order_status == 'pendiente' or pedido.order_status == 'en proceso' %}
+                                            <button type="button" class="btn btn-outline-danger" 
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#cancelModal{{ pedido.id }}">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Modal para cancelar pedido -->
+                                <div class="modal fade" id="cancelModal{{ pedido.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Cancelar Pedido</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>¿Estás seguro de que deseas cancelar el pedido <strong>#{{ pedido.id }}</strong>?</p>
+                                                <p class="text-danger small">
+                                                    <i class="fas fa-exclamation-triangle me-1"></i>
+                                                    Esta acción no se puede deshacer.
+                                                </p>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No, mantener</button>
+                                                <form method="POST" action="{% url 'cancelar_pedido' pedido.id %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-danger">Sí, cancelar</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Paginación -->
+                    {% if pedidos.has_other_pages %}
+                    <div class="card-footer border-0 bg-white py-3">
+                        <nav aria-label="Navegación de pedidos">
+                            <ul class="pagination justify-content-center mb-0">
+                                {% if pedidos.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ pedidos.previous_page_number }}{% if request.GET.estado %}&estado={{ request.GET.estado }}{% endif %}">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </a>
+                                </li>
+                                {% endif %}
+                                
+                                {% for i in pedidos.paginator.page_range %}
+                                    {% if pedidos.number == i %}
+                                    <li class="page-item active">
+                                        <span class="page-link">{{ i }}</span>
+                                    </li>
+                                    {% else %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page={{ i }}{% if request.GET.estado %}&estado={{ request.GET.estado }}{% endif %}">{{ i }}</a>
+                                    </li>
+                                    {% endif %}
+                                {% endfor %}
+                                
+                                {% if pedidos.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ pedidos.next_page_number }}{% if request.GET.estado %}&estado={{ request.GET.estado }}{% endif %}">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </a>
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
+                    
+                    {% else %}
+                    <!-- Estado vacío -->
+                    <div class="text-center py-5">
+                        <div class="mb-4">
+                            <i class="fas fa-shopping-bag fa-4x text-muted"></i>
+                        </div>
+                        <h4 class="text-muted mb-3">No tienes pedidos aún</h4>
+                        <a href="{% url 'index' %}" class="btn btn-primary btn-lg">
+                            <i class="fas fa-shopping-cart me-2"></i>Realizar Compra
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resumen estadístico -->
+    {% if pedidos %}
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-0 py-3">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fas fa-chart-pie me-2 text-primary"></i>Resumen de Compras
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 col-6 mb-3">
+                            <div class="text-center p-3 bg-light rounded-3">
+                                <h3 class="fw-bold text-primary mb-1">{{ total_pedidos }}</h3>
+                                <small class="text-muted">Total Pedidos</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
+                            <div class="text-center p-3 bg-light rounded-3">
+                                <h3 class="fw-bold text-success mb-1">${{ total_gastado|default:"0.00" }}</h3>
+                                <small class="text-muted">Total Gastado</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
+                            <div class="text-center p-3 bg-light rounded-3">
+                                <h3 class="fw-bold text-info mb-1">{{ pedidos_entregados }}</h3>
+                                <small class="text-muted">Pedidos Entregados</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
+                            <div class="text-center p-3 bg-light rounded-3">
+                                <h3 class="fw-bold text-warning mb-1">{{ pedidos_pendientes }}</h3>
+                                <small class="text-muted">Pedidos Pendientes</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Botón flotante para ayuda -->
+<div class="position-fixed bottom-0 end-0 m-4">
+    <button type="button" class="btn btn-primary btn-lg rounded-circle shadow-lg" 
+            data-bs-toggle="modal" data-bs-target="#helpModal"
+            style="width: 60px; height: 60px;">
+        <i class="fas fa-question"></i>
+    </button>
+</div>
+
+<!-- Modal de ayuda -->
+<div class="modal fade" id="helpModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-question-circle me-2 text-primary"></i>Ayuda - Historial de Pedidos
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <h6 class="fw-bold">Estados de los pedidos:</h6>
+                <ul class="list-unstyled mb-4">
+                    <li class="mb-2">
+                        <span class="badge bg-warning me-2">Pendiente</span>
+                        <small>Pedido recibido, en espera de procesamiento.</small>
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-info me-2">En Proceso</span>
+                        <small>Preparando tu pedido para el envío.</small>
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-primary me-2">Enviado</span>
+                        <small>Pedido en camino a tu dirección.</small>
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-success me-2">Entregado</span>
+                        <small>Pedido completado y recibido.</small>
+                    </li>
+                    <li>
+                        <span class="badge bg-danger me-2">Cancelado</span>
+                        <small>Pedido cancelado por el cliente o sistema.</small>
+                    </li>
+                </ul>
+                
+                <h6 class="fw-bold">Acciones disponibles:</h6>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="fas fa-eye text-primary me-2"></i>
+                        <small>Ver detalles del pedido</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-truck text-info me-2"></i>
+                        <small>Seguimiento del envío</small>
+                    </li>
+                    <li>
+                        <i class="fas fa-times text-danger me-2"></i>
+                        <small>Cancelar pedido (solo pendientes)</small>
+                    </li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <a href="#" class="btn btn-primary">Contactar Soporte</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Filtrar pedidos por estado
+    document.addEventListener('DOMContentLoaded', function() {
+        // Activar tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Actualizar filtros activos
+        const urlParams = new URLSearchParams(window.location.search);
+        const estado = urlParams.get('estado');
+        
+        // Mostrar/ocultar secciones según estado
+        if (estado) {
+            document.querySelectorAll('.btn-group a').forEach(btn => {
+                if (btn.getAttribute('href')?.includes(estado)) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+        
+        // Exportar a PDF (ejemplo)
+        document.getElementById('exportPDF')?.addEventListener('click', function() {
+            alert('Esta funcionalidad estará disponible próximamente.');
+        });
+    });
+    
+    // Función para buscar pedidos
+    function buscarPedido() {
+        const input = document.getElementById('searchOrder');
+        const filter = input.value.toUpperCase();
+        const table = document.querySelector('table');
+        const tr = table.getElementsByTagName('tr');
+        
+        for (let i = 1; i < tr.length; i++) {
+            const td = tr[i].getElementsByTagName('td')[0];
+            if (td) {
+                const txtValue = td.textContent || td.innerText;
+                if (txtValue.toUpperCase().indexOf(filter) > -1) {
+                    tr[i].style.display = '';
+                } else {
+                    tr[i].style.display = 'none';
+                }
+            }
+        }
+    }
+</script>
+
+<style>
+    .table-hover tbody tr {
+        transition: all 0.3s ease;
+    }
+    
+    .table-hover tbody tr:hover {
+        background-color: rgba(13, 110, 253, 0.05) !important;
+        transform: translateX(5px);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .badge {
+        font-weight: 500;
+        letter-spacing: 0.3px;
+    }
+    
+    .btn-group .btn {
+        border-radius: 0.375rem !important;
+    }
+    
+    .btn-group .btn:first-child {
+        border-top-left-radius: 0.375rem !important;
+        border-bottom-left-radius: 0.375rem !important;
+    }
+    
+    .btn-group .btn:last-child {
+        border-top-right-radius: 0.375rem !important;
+        border-bottom-right-radius: 0.375rem !important;
+    }
+    
+    .page-link {
+        color: #0d6efd;
+        border-color: #dee2e6;
+    }
+    
+    .page-item.active .page-link {
+        background-color: #0d6efd;
+        border-color: #0d6efd;
+    }
+    
+    .modal-content {
+        border: none;
+        border-radius: 1rem;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    }
+    
+    /* Animación para nuevas filas */
+    @keyframes fadeInRow {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    tbody tr {
+        animation: fadeInRow 0.5s ease-out;
+    }
+    
+    /* Estilo para el botón flotante */
+    .btn-lg.rounded-circle {
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .btn-group {
+            flex-wrap: wrap;
+            gap: 0.25rem;
+        }
+        
+        .btn-group .btn {
+            flex: 1;
+            min-width: 40px;
+        }
+        
+        table th, table td {
+            padding: 0.75rem 0.5rem;
+            font-size: 0.875rem;
+        }
+        
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.25em 0.5em;
+        }
+    }
+</style>
+{% endblock %}

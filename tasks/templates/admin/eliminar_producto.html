@@ -1,0 +1,25 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block admin_title %}Mini Mercado | Eliminar Producto{% endblock %}
+
+{% block admin_content %}
+
+<div class="card p-4 shadow-sm">
+    <p>
+        ¿Estás seguro de eliminar el producto
+        <strong>{{ producto.name }}</strong>?
+    </p>
+
+    <form method="POST">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">
+            Sí, eliminar
+        </button>
+
+        <a href="{% url 'admin_productos' %}" class="btn btn-secondary">
+            Cancelar
+        </a>
+    </form>
+</div>
+
+{% endblock %}

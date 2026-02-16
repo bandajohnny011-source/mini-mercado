@@ -1,0 +1,731 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Panel Admin{% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-chart-line me-2"></i>Panel Principal
+{% endblock %}
+
+{% block admin_subtitle %}
+Resumen general del sistema • {{ user.get_full_name|default:user.username }}
+{% endblock %}
+
+{% block admin_content %}
+<!-- Estadísticas principales -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-icon mb-3">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <h3 class="fw-bold mb-1">{{ total_usuarios }}</h3>
+                    <p class="text-muted mb-2">Total Usuarios</p>
+                    <small class="text-success">
+                        <i class="fas fa-user-plus me-1"></i>{{ usuarios_nuevos }} nuevos este mes
+                    </small>
+                </div>
+                <div class="text-end">
+                    <div class="stat-trend {% if usuarios_nuevos > 0 %}up{% else %}neutral{% endif %}">
+                        <i class="fas fa-{% if usuarios_nuevos > 0 %}arrow-up{% else %}minus{% endif %}"></i>
+                        {{ usuarios_nuevos }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card stat-card warning">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-icon mb-3">
+                        <i class="fas fa-box-open"></i>
+                    </div>
+                    <h3 class="fw-bold mb-1">{{ total_productos }}</h3>
+                    <p class="text-muted mb-2">Productos Activos</p>
+                    <small class="text-warning">
+                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        {{ productos_bajo_stock|length }} bajo stock
+                    </small>
+                </div>
+                <div class="text-end">
+                    <div class="stat-trend neutral">
+                        <i class="fas fa-chart-bar"></i>
+                        {{ productos_bajo_stock|length }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card stat-card success">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-icon mb-3">
+                        <i class="fas fa-shopping-cart"></i>
+                    </div>
+                    <h3 class="fw-bold mb-1">{{ total_pedidos }}</h3>
+                    <p class="text-muted mb-2">Total Pedidos</p>
+                    <small class="text-info">
+                        <i class="fas fa-clock me-1"></i>{{ pedidos_pendientes }} pendientes
+                    </small>
+                </div>
+                <div class="text-end">
+                    <div class="stat-trend {% if pedidos_entregados > 0 %}up{% else %}neutral{% endif %}">
+                        <i class="fas fa-{% if pedidos_entregados > 0 %}arrow-up{% else %}minus{% endif %}"></i>
+                        {{ pedidos_entregados }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="admin-card stat-card danger">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="card-icon mb-3">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <h3 class="fw-bold mb-1">${{ total_ventas|floatformat:2 }}</h3>
+                    <p class="text-muted mb-2">Ventas Totales</p>
+                    <small class="text-success">
+                        <i class="fas fa-money-bill-wave me-1"></i>Solo entregados
+                    </small>
+                </div>
+                <div class="text-end">
+                    <div class="stat-trend {% if total_ventas > 0 %}up{% else %}neutral{% endif %}">
+                        <i class="fas fa-{% if total_ventas > 0 %}arrow-up{% else %}minus{% endif %}"></i>
+                        ${{ total_ventas|floatformat:2 }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Gráfico de ventas por período -->
+    <div class="col-xl-8">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0">
+                    <i class="fas fa-chart-line me-2 text-primary"></i>Evolución de Ventas
+                </h5>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary active" data-period="mes">Mes</button>
+                    <button type="button" class="btn btn-outline-primary" data-period="semana">Semana</button>
+                    <button type="button" class="btn btn-outline-primary" data-period="dia">Día</button>
+                </div>
+            </div>
+            <div style="height: 300px;">
+                <canvas id="ventasChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Distribución de pedidos por estado -->
+    <div class="col-xl-4">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0">
+                    <i class="fas fa-chart-pie me-2 text-success"></i>Estado de Pedidos
+                </h5>
+                <span class="badge bg-primary">{{ total_pedidos }} total</span>
+            </div>
+            <div style="height: 250px;">
+                <canvas id="pedidosChart"></canvas>
+            </div>
+            <div class="mt-3">
+                <div class="row text-center">
+                    <div class="col-3">
+                        <small class="text-warning d-block">Pendiente</small>
+                        <strong>{{ pedidos_pendientes }}</strong>
+                    </div>
+                    <div class="col-3">
+                        <small class="text-info d-block">Proceso</small>
+                        <strong>{{ pedidos_proceso|default:"0" }}</strong>
+                    </div>
+                    <div class="col-3">
+                        <small class="text-primary d-block">Enviado</small>
+                        <strong>{{ pedidos_enviados|default:"0" }}</strong>
+                    </div>
+                    <div class="col-3">
+                        <small class="text-success d-block">Entregado</small>
+                        <strong>{{ pedidos_entregados|default:"0" }}</strong>
+                    </div>
+                </div>
+                {% if pedidos_cancelados > 0 %}
+                <div class="row text-center mt-2">
+                    <div class="col-12">
+                        <small class="text-danger d-block">Cancelados</small>
+                        <strong>{{ pedidos_cancelados|default:"0" }}</strong>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Resto del template se mantiene igual -->
+<div class="row g-4 mt-2">
+    <!-- Últimos pedidos -->
+    <div class="col-xl-8">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0">
+                    <i class="fas fa-history me-2 text-primary"></i>Últimos Pedidos
+                </h5>
+                <a href="{% url 'admin_pedidos'%}" class="btn btn-admin btn-admin-primary btn-sm">
+                    Ver Todos <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            
+            {% if ultimos_pedidos %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Pedido #</th>
+                            <th>Cliente</th>
+                            <th>Fecha</th>
+                            <th>Total</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pedido in ultimos_pedidos %}
+                        <tr>
+                            <td>
+                                <strong>#{{ pedido.id }}</strong>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="user-avatar-small me-2">
+                                        {{ pedido.user.first_name|first|default:pedido.user.username|first|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-semibold">{{ pedido.user.get_full_name|default:pedido.user.username }}</div>
+                                        <small class="text-muted">{{ pedido.user.email|truncatechars:15 }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ pedido.order_date|date:"d/m/Y" }}</td>
+                            <td class="fw-bold text-success">${{ pedido.total_amount|floatformat:2 }}</td>
+                            <td>
+                                <span class="admin-badge 
+                                    {% if pedido.order_status == 'entregado' %}bg-success
+                                    {% elif pedido.order_status == 'enviado' %}bg-primary
+                                    {% elif pedido.order_status == 'en proceso' %}bg-info
+                                    {% else %}bg-warning{% endif %}">
+                                    {{ pedido.get_order_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'detalle_pedido_admin' pedido.id %}" class="btn btn-outline-primary" title="Ver detalles">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-4">
+                <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
+                <p class="text-muted mb-0">No hay pedidos recientes</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Productos bajos en stock -->
+    <div class="col-xl-4">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0">
+                    <i class="fas fa-exclamation-triangle me-2 text-warning"></i>Stock Bajo
+                </h5>
+                <span class="badge bg-warning">{{ productos_bajo_stock|length }}</span>
+            </div>
+            
+            {% if productos_bajo_stock %}
+            <div class="list-group list-group-flush">
+                {% for producto in productos_bajo_stock %}
+                <div class="list-group-item border-0 px-0 py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center">
+                            {% if producto.image %}
+                            <img src="{{ producto.image.url }}" alt="{{ producto.name }}" 
+                                 class="rounded me-3" style="width: 40px; height: 40px; object-fit: cover;">
+                            {% else %}
+                            <div class="bg-light rounded d-flex align-items-center justify-content-center me-3" 
+                                 style="width: 40px; height: 40px;">
+                                <i class="fas fa-box text-muted"></i>
+                            </div>
+                            {% endif %}
+                            <div>
+                                <h6 class="mb-1">{{ producto.name|truncatechars:20 }}</h6>
+                                <small class="text-muted">{{ producto.category.name|default:"Sin categoría" }}</small>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge {% if producto.stock <= 3 %}bg-danger{% else %}bg-warning{% endif %}">
+                                {{ producto.stock }} unid.
+                            </span>
+                            <div class="mt-1">
+                                <small class="text-muted">${{ producto.price|floatformat:2 }}</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <div class="text-center mt-3">
+                <a href="{% url 'admin_productos' %}?status=disponible" class="btn btn-outline-warning btn-sm">
+                    <i class="fas fa-boxes me-1"></i>Gestionar Inventario
+                </a>
+            </div>
+            {% else %}
+            <div class="text-center py-4">
+                <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                <p class="text-muted mb-0">Todo el stock está en buen nivel</p>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Métodos de pago más usados -->
+        <div class="admin-card mt-4">
+            <h5 class="fw-bold mb-4">
+                <i class="fas fa-credit-card me-2 text-info"></i>Métodos de Pago
+            </h5>
+            
+            {% if metodos_pago %}
+            <div class="list-group list-group-flush">
+                {% for metodo in metodos_pago %}
+                <div class="list-group-item border-0 px-0 py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas 
+                                {% if metodo.payment_method == 'efectivo' %}fa-money-bill-wave
+                                {% elif metodo.payment_method == 'tarjeta' %}fa-credit-card
+                                {% else %}fa-university{% endif %} 
+                                me-2"></i>
+                            <span>{{ metodo.payment_method|title }}</span>
+                        </div>
+                        <div class="text-end">
+                            <strong>{{ metodo.total }}</strong>
+                            <small class="text-muted d-block">pedidos</small>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-3">
+                <p class="text-muted mb-0">No hay datos de métodos de pago</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Productos más vendidos -->
+<div class="row g-4 mt-4">
+    <div class="col-12">
+        <div class="admin-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0">
+                    <i class="fas fa-star me-2 text-warning"></i>Productos Más Vendidos
+                </h5>
+                <a href="{% url 'admin_productos' %}" class="btn btn-admin btn-admin-primary btn-sm">
+                    Ver Productos <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            
+            {% if productos_mas_vendidos %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th class="text-center">Ventas</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-end">Ingresos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for producto in productos_mas_vendidos %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    {% if producto.image %}
+                                    <img src="{{ producto.image.url }}" alt="{{ producto.name }}" 
+                                         class="rounded me-3" style="width: 40px; height: 40px; object-fit: cover;">
+                                    {% else %}
+                                    <div class="bg-light rounded d-flex align-items-center justify-content-center me-3" 
+                                         style="width: 40px; height: 40px;">
+                                        <i class="fas fa-box text-muted"></i>
+                                    </div>
+                                    {% endif %}
+                                    <div>
+                                        <h6 class="mb-1">{{ producto.name }}</h6>
+                                        <small class="text-muted">{{ producto.brand|default:"Sin marca" }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ producto.category.name|default:"Sin categoría" }}</td>
+                            <td class="text-center">
+                                <span class="badge {% if producto.total_vendido > 0 %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ producto.total_vendido|default:"0" }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge {% if producto.stock > 10 %}bg-success{% elif producto.stock > 0 %}bg-warning{% else %}bg-danger{% endif %}">
+                                    {{ producto.stock|default:"0" }}
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <strong class="{% if producto.total_ingresos > 0 %}text-success{% else %}text-muted{% endif %}">
+                                    ${{ producto.total_ingresos|default:"0"|floatformat:2 }}
+                                </strong>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-4">
+                <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                <p class="text-muted mb-0">No hay datos de productos vendidos</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+$(document).ready(function() {
+    // Inicializar tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    
+    // GRÁFICO DE VENTAS CON DATOS REALES
+    const ventasCtx = document.getElementById('ventasChart').getContext('2d');
+    
+    // Datos reales desde Django
+    const datosMensuales = {
+        labels: {{ meses_labels|safe }},
+        data: {{ ventas_mensuales|safe }}
+    };
+    
+    const datosSemanales = {
+        labels: {{ semanas_labels|safe }},
+        data: {{ ventas_semanales|safe }}
+    };
+    
+    const datosDiarios = {
+        labels: {{ dias_labels|safe }},
+        data: {{ ventas_diarias|safe }}
+    };
+    
+    // Crear gráfico inicial (por mes)
+    let ventasChart = new Chart(ventasCtx, {
+        type: 'line',
+        data: {
+            labels: datosMensuales.labels,
+            datasets: [{
+                label: 'Ventas ($)',
+                data: datosMensuales.data,
+                borderColor: '#3498db',
+                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#3498db',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return 'Ventas: $' + context.parsed.y.toLocaleString();
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '$' + value.toLocaleString();
+                        }
+                    },
+                    grid: {
+                        drawBorder: false
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+    
+    // GRÁFICO DE ESTADO DE PEDIDOS
+    const pedidosCtx = document.getElementById('pedidosChart').getContext('2d');
+    const pedidosChart = new Chart(pedidosCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Pendiente', 'En Proceso', 'Enviado', 'Entregado', 'Cancelado'],
+            datasets: [{
+                data: [
+                    {{ pedidos_pendientes }},
+                    {{ pedidos_proceso|default:"0" }},
+                    {{ pedidos_enviados|default:"0" }},
+                    {{ pedidos_entregados|default:"0" }},
+                    {{ pedidos_cancelados|default:"0" }}
+                ],
+                backgroundColor: [
+                    '#f39c12', // Naranja para pendiente
+                    '#3498db', // Azul para en proceso
+                    '#9b59b6', // Púrpura para enviado
+                    '#2ecc71', // Verde para entregado
+                    '#e74c3c'  // Rojo para cancelado
+                ],
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '70%',
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.label + ': ' + context.parsed + ' pedidos';
+                        }
+                    }
+                }
+            }
+        }
+    });
+    
+    // CAMBIAR PERÍODO DEL GRÁFICO DE VENTAS 
+    $('[data-period]').click(function() {
+        const period = $(this).data('period');
+        
+        // Actualizar botones activos
+        $('[data-period]').removeClass('active');
+        $(this).addClass('active');
+        
+        // Cambiar datos según el período seleccionado
+        let newLabels = [];
+        let newData = [];
+        
+        if (period === 'semana') {
+            newLabels = datosSemanales.labels;
+            newData = datosSemanales.data;
+        } else if (period === 'dia') {
+            newLabels = datosDiarios.labels;
+            newData = datosDiarios.data;
+        } else {
+            newLabels = datosMensuales.labels;
+            newData = datosMensuales.data;
+        }
+        
+        // Actualizar gráfico
+        ventasChart.data.labels = newLabels;
+        ventasChart.data.datasets[0].data = newData;
+        ventasChart.update();
+    });
+    
+    
+    
+    // Función para refrescar datos del dashboard 
+    function refreshDashboard() {
+        console.log('Dashboard actualizado manualmente');
+        
+    }
+    
+    
+});
+</script>
+
+<style>
+    .timeline {
+        position: relative;
+        padding-left: 20px;
+    }
+    
+    .timeline-item {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+    
+    .timeline-marker {
+        position: absolute;
+        left: -20px;
+        top: 0;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+    }
+    
+    .timeline-content {
+        padding-left: 10px;
+    }
+    
+    .user-avatar-small {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #3498db;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+    
+    /* Animaciones para las tarjetas */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .stat-card {
+        animation: fadeInUp 0.5s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .stat-card:nth-child(1) { animation-delay: 0.1s; }
+    .stat-card:nth-child(2) { animation-delay: 0.2s; }
+    .stat-card:nth-child(3) { animation-delay: 0.3s; }
+    .stat-card:nth-child(4) { animation-delay: 0.4s; }
+    
+    /* Indicadores de tendencia */
+    .stat-trend {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.2);
+    }
+    
+    .stat-trend.up {
+        color: #2ecc71;
+        background: rgba(46, 204, 113, 0.1);
+    }
+    
+    .stat-trend.down {
+        color: #e74c3c;
+        background: rgba(231, 76, 60, 0.1);
+    }
+    
+    @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+    }
+    
+    .stat-trend.pulse {
+        animation: pulse 0.5s ease;
+    }
+    
+    /* Estilos para la tabla */
+    .table th {
+        border-top: none;
+        font-weight: 600;
+        color: #2c3e50;
+    }
+    
+    .table td {
+        vertical-align: middle;
+    }
+    
+    .btn-group-sm > .btn {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+    }
+    
+    /* List group personalizado */
+    .list-group-item {
+        border-left: none;
+        border-right: none;
+    }
+    
+    .list-group-item:first-child {
+        border-top: none;
+    }
+    
+    .list-group-item:last-child {
+        border-bottom: none;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .admin-card {
+            margin-bottom: 1rem;
+        }
+        
+        .table-responsive {
+            font-size: 0.875rem;
+        }
+        
+        .btn-group {
+            flex-wrap: wrap;
+        }
+        
+        .timeline {
+            padding-left: 15px;
+        }
+        
+        canvas {
+            max-height: 200px;
+        }
+    }
+</style>
+{% endblock %}

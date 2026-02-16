@@ -1,0 +1,378 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Reportes{% endblock %}
+{% block admin_title %}Reporte de Ventas{% endblock %}
+{% block admin_subtitle %}Análisis y seguimiento de ventas{% endblock %}
+
+{% block admin_content %}
+<div class="container-fluid">
+    <!-- Filtros -->
+    <div class="admin-card">
+        <h5 class="fw-bold mb-4">
+            <i class="fas fa-filter me-2"></i>Filtros del Reporte
+        </h5>
+        
+        <form method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Fecha Inicio</label>
+                <input type="date" class="form-control" name="fecha_inicio" 
+                       value="{{ fecha_inicio }}" required>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="form-label">Fecha Fin</label>
+                <input type="date" class="form-control" name="fecha_fin" 
+                       value="{{ fecha_fin }}" required>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="form-label">Agrupar por</label>
+                <select class="form-select" name="periodo">
+                    <option value="dia" {% if periodo == 'dia' %}selected{% endif %}>Día</option>
+                    <option value="semana" {% if periodo == 'semana' %}selected{% endif %}>Semana</option>
+                    <option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Mes</option>
+                </select>
+            </div>
+            
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="d-grid gap-2 w-100">
+                    <button type="submit" class="btn btn-admin btn-admin-primary">
+                        <i class="fas fa-chart-bar me-1"></i>Generar Reporte
+                    </button>
+                </div>
+            </div>
+        </form>
+        
+        <div class="mt-3">
+            <a href="?{{ request.GET.urlencode }}&exportar=excel" 
+               class="btn btn-success btn-sm">
+                <i class="fas fa-file-excel me-1"></i>Exportar a Excel
+            </a>
+        </div>
+    </div>
+    
+    <!-- Resumen General -->
+    <div class="row mt-4">
+        <div class="col-md-3">
+            <div class="admin-card stat-card">
+                <div class="card-icon">
+                    <i class="fas fa-money-bill-wave"></i>
+                </div>
+                <h4 class="fw-bold">${{ total_ventas|floatformat:2 }}</h4>
+                <p class="text-muted mb-0">Total en Ventas</p>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="admin-card stat-card warning">
+                <div class="card-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <h4 class="fw-bold">{{ total_pedidos }}</h4>
+                <p class="text-muted mb-0">Pedidos Entregados</p>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="admin-card stat-card success">
+                <div class="card-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <h4 class="fw-bold">${{ promedio_venta|floatformat:2 }}</h4>
+                <p class="text-muted mb-0">Ticket Promedio</p>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="admin-card stat-card danger">
+                <div class="card-icon">
+                    <i class="fas fa-calendar-alt"></i>
+                </div>
+                <h4 class="fw-bold">{{ fecha_inicio }} al {{ fecha_fin }}</h4>
+                <p class="text-muted mb-0">Período Analizado</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Gráfico de Ventas por Período -->
+    <div class="row mt-4">
+        <div class="col-md-8">
+            <div class="admin-card">
+                <h5 class="fw-bold mb-4">
+                    <i class="fas fa-chart-line me-2"></i>Evolución de Ventas
+                </h5>
+                <div style="height: 300px;">
+                    <canvas id="ventasChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="admin-card h-100">
+                <h5 class="fw-bold mb-4">
+                    <i class="fas fa-credit-card me-2"></i>Métodos de Pago
+                </h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Método</th>
+                                <th class="text-end">Pedidos</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for metodo in metodos_pago %}
+                            <tr>
+                                <td>{{ metodo.payment_method|title }}</td>
+                                <td class="text-end">{{ metodo.total }}</td>
+                                <td class="text-end">${{ metodo.monto_total|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center">No hay datos</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Tabla de Ventas por Período -->
+    <div class="admin-card mt-4">
+        <h5 class="fw-bold mb-4">
+            <i class="fas fa-table me-2"></i>Ventas por {{ periodo|title }}
+        </h5>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        {% if periodo == 'dia' %}
+                        <th>Fecha</th>
+                        {% else %}
+                        <th>Período</th>
+                        {% endif %}
+                        <th class="text-end">Pedidos</th>
+                        <th class="text-end">Total Ventas</th>
+                        <th class="text-end">Ticket Promedio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for venta in ventas_por_periodo %}
+                    <tr>
+                        <td>
+                            {% if periodo == 'dia' %}
+                            {{ venta.fecha }}
+                            {% else %}
+                            {{ venta.periodo }}
+                            {% endif %}
+                        </td>
+                        <td class="text-end">{{ venta.pedidos }}</td>
+                        <td class="text-end">${{ venta.venta|floatformat:2 }}</td>
+                        <td class="text-end">
+                            {% if venta.pedidos > 0 %}
+                            ${{ venta.venta|floatformat:2 }}
+                            {% else %}
+                            $0.00
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center">No hay ventas en el período seleccionado</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Productos Más Vendidos -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="admin-card h-100">
+                <h5 class="fw-bold mb-4">
+                    <i class="fas fa-star me-2"></i>Productos Más Vendidos
+                </h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Categoría</th>
+                                <th class="text-end">Cantidad</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for producto in productos_mas_vendidos %}
+                            <tr>
+                                <td>{{ producto.product__name|truncatechars:30 }}</td>
+                                <td>{{ producto.product__category__name|default:"Sin categoría" }}</td>
+                                <td class="text-end">{{ producto.cantidad_vendida }}</td>
+                                <td class="text-end">${{ producto.total_vendido|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center">No hay productos vendidos</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Mejores Clientes -->
+        <div class="col-md-6">
+            <div class="admin-card h-100">
+                <h5 class="fw-bold mb-4">
+                    <i class="fas fa-crown me-2"></i>Mejores Clientes
+                </h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Cliente</th>
+                                <th>Email</th>
+                                <th class="text-end">Pedidos</th>
+                                <th class="text-end">Total Gastado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cliente in mejores_clientes %}
+                            <tr>
+                                <td>
+                                    {% if cliente.user__first_name %}
+                                        {{ cliente.user__first_name }} {{ cliente.user__last_name }}
+                                    {% else %}
+                                        Cliente #{{ cliente.user__id }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ cliente.user__email }}</td>
+                                <td class="text-end">{{ cliente.total_pedidos }}</td>
+                                <td class="text-end">${{ cliente.total_gastado|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center">No hay clientes con compras</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+$(document).ready(function() {
+    // Datos para el gráfico
+    var ventasPorPeriodo = {{ ventas_por_periodo_json|safe }};
+    
+    // Preparar datos para el gráfico
+    var labels = [];
+    var ventasData = [];
+    var pedidosData = [];
+    
+    ventasPorPeriodo.forEach(function(item) {
+        labels.push(item.fecha || item.periodo);
+        ventasData.push(item.venta);
+        pedidosData.push(item.pedidos);
+    });
+    
+    // Crear gráfico
+    var ctx = document.getElementById('ventasChart').getContext('2d');
+    var ventasChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Ventas ($)',
+                    data: ventasData,
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    yAxisID: 'y',
+                    fill: true,
+                    tension: 0.4
+                },
+                {
+                    label: 'Pedidos',
+                    data: pedidosData,
+                    borderColor: '#2ecc71',
+                    backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                    yAxisID: 'y1',
+                    fill: true,
+                    tension: 0.4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            stacked: false,
+            scales: {
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: {
+                        display: true,
+                        text: 'Ventas ($)'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return '$' + value.toLocaleString();
+                        }
+                    }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: {
+                        display: true,
+                        text: 'Pedidos'
+                    },
+                    grid: {
+                        drawOnChartArea: false,
+                    },
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            var label = context.dataset.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            if (context.datasetIndex === 0) {
+                                label += '$' + context.parsed.y.toLocaleString();
+                            } else {
+                                label += context.parsed.y + ' pedidos';
+                            }
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

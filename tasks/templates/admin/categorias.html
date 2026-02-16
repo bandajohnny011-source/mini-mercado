@@ -1,0 +1,248 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Gestión de Categorías{% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-tags me-2"></i>Gestión de Categorías
+{% endblock %}
+
+{% block admin_subtitle %}
+Administra las categorías del sistema • {{ categorias|length }} categorías
+{% endblock %}
+
+{% block admin_content %}
+<!-- Barra de herramientas -->
+<div class="admin-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
+        <div class="mb-3 mb-md-0">
+            <h5 class="fw-bold mb-2">Todas las Categorías</h5>
+            <div class="d-flex align-items-center">
+                <span class="badge bg-primary me-2">{{ categorias|length }} total</span>
+                {% if categorias_con_productos > 0 %}
+                <span class="badge bg-info me-2">{{ categorias_con_productos }} con productos</span>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div>
+            <a href="{% url 'crear_categoria' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>Nueva Categoría
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de categorías -->
+<div class="admin-card">
+    <div class="table-responsive">
+        <table class="table table-hover" id="categoriesTable">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Descripción</th>
+                    <th>Productos</th>
+                    <th>Jerarquía</th>
+                    <th style="width: 100px;" class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in categorias %}
+                <tr data-category-id="{{ c.id }}" class="category-row">
+                    <td>
+                        <div class="fw-bold">{{ c.name }}</div>
+                        {% if c.parent %}
+                        <small class="text-muted">Subcategoría de: {{ c.parent.name }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if c.description %}
+                        <p class="mb-0 small">{{ c.description|truncatechars:100 }}</p>
+                        {% else %}
+                        <span class="text-muted small">Sin descripción</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if c.product_count > 0 %}bg-info{% else %}bg-secondary{% endif %}">
+                            {{ c.product_count|default:"0" }} productos
+                        </span>
+                    </td>
+                    <td>
+                        {% if c.parent %}
+                        <span class="badge bg-warning">
+                            <i class="fas fa-level-down-alt me-1"></i>Subcategoría
+                        </span>
+                        {% else %}
+                        <span class="badge bg-success">
+                            <i class="fas fa-sitemap me-1"></i>Categoría Principal
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <!-- Solo botón de eliminar -->
+                        <form action="{% url 'eliminar_categoria' c.id %}" method="post" class="d-inline-block">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm" 
+                                    onclick="return confirm('¿Seguro que deseas eliminar la categoría \"{{ c.name }}\"?')"
+                                    data-bs-toggle="tooltip" title="Eliminar categoría">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-5">
+                        <div class="empty-state">
+                            <i class="fas fa-tags fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No hay categorías</h5>
+                            <p class="text-muted mb-4">Aún no hay categorías en el sistema.</p>
+                            <a href="{% url 'crear_categoria' %}" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>Crear Primera Categoría
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Búsqueda en tiempo real
+    const searchCategories = document.getElementById('searchCategories');
+    if (searchCategories) {
+        searchCategories.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#categoriesTable tbody tr.category-row');
+            
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+    
+    // Confirmación de eliminación mejorada
+    document.addEventListener('DOMContentLoaded', function() {
+        const deleteForms = document.querySelectorAll('form[action*="eliminar_categoria"]');
+        deleteForms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                const productCount = parseInt(form.closest('tr').querySelector('.badge.bg-info')?.textContent || '0');
+                
+                if (productCount > 0) {
+                    e.preventDefault();
+                    const categoryName = form.closest('tr').querySelector('.fw-bold').textContent;
+                    
+                    if (confirm(`⚠️ La categoría "${categoryName}" tiene ${productCount} productos.\n\n¿Realmente deseas eliminarla? Los productos quedarán sin categoría.`)) {
+                        form.submit();
+                    }
+                }
+            });
+        });
+    });
+    
+    // Inicializar tooltips
+    $(function () {
+        $('[data-bs-toggle="tooltip"]').tooltip();
+    });
+</script>
+
+<style>
+    /* Badges personalizados */
+    .badge.bg-info {
+        background-color: rgba(52, 152, 219, 0.1) !important;
+        color: #3498db !important;
+        border: 1px solid rgba(52, 152, 219, 0.2);
+    }
+    
+    .badge.bg-success {
+        background-color: rgba(46, 204, 113, 0.1) !important;
+        color: #27ae60 !important;
+        border: 1px solid rgba(46, 204, 113, 0.2);
+    }
+    
+    .badge.bg-warning {
+        background-color: rgba(243, 156, 18, 0.1) !important;
+        color: #f39c12 !important;
+        border: 1px solid rgba(243, 156, 18, 0.2);
+    }
+    
+    .badge.bg-secondary {
+        background-color: rgba(108, 117, 125, 0.1) !important;
+        color: #6c757d !important;
+        border: 1px solid rgba(108, 117, 125, 0.2);
+    }
+    
+    /* Botón de eliminar */
+    .btn-outline-danger {
+        border-radius: 6px;
+        padding: 0.3rem 0.5rem;
+        border: 1px solid #e74c3c;
+        color: #e74c3c;
+        transition: all 0.3s;
+    }
+    
+    .btn-outline-danger:hover {
+        background-color: #e74c3c;
+        color: white;
+        transform: scale(1.05);
+    }
+    
+    /* Animaciones para filas */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .category-row {
+        animation: fadeIn 0.3s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .category-row:nth-child(1) { animation-delay: 0.1s; }
+    .category-row:nth-child(2) { animation-delay: 0.2s; }
+    .category-row:nth-child(3) { animation-delay: 0.3s; }
+    .category-row:nth-child(4) { animation-delay: 0.4s; }
+    .category-row:nth-child(5) { animation-delay: 0.5s; }
+    
+    /* Estilo para el estado vacío */
+    .empty-state {
+        padding: 3rem 1rem;
+        text-align: center;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .admin-card .d-flex {
+            flex-direction: column;
+            align-items: stretch !important;
+        }
+        
+        .admin-card .d-flex > div {
+            margin-bottom: 1rem;
+        }
+        
+        .table-responsive {
+            font-size: 0.85rem;
+        }
+        
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+        }
+        
+        .btn-outline-danger {
+            padding: 0.2rem 0.4rem;
+            font-size: 0.8rem;
+        }
+    }
+</style>
+{% endblock %}

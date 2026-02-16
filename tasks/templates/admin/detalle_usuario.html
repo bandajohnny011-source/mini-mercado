@@ -1,0 +1,286 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Detalle de Usuario{% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-user-circle me-2"></i>Detalle de Usuario
+{% endblock %}
+
+{% block admin_subtitle %}
+Información completa del usuario • ID: {{ usuario.id }}
+{% endblock %}
+
+{% block admin_content %}
+    <div class="row">
+        <!-- Columna izquierda - Información del usuario -->
+        <div class="col-lg-4 mb-4">
+            <!-- Tarjeta de perfil -->
+            <div class="admin-card">
+                <div class="text-center mb-4">
+                    <div class="user-avatar-large mx-auto mb-3">
+                        {{ usuario.first_name|first|default:usuario.username|first|upper }}
+                    </div>
+                    <h4 class="fw-bold mb-1">{{ usuario.get_full_name|default:usuario.username }}</h4>
+                    <span class="badge {% if usuario.role == 'administrador' %}bg-danger{% else %}bg-primary{% endif %}">
+                        {{ usuario.get_role_display }}
+                    </span>
+                    <div class="mt-2">
+                        <span class="badge {% if usuario.is_active %}bg-success{% else %}bg-danger{% endif %}">
+                            {{ usuario.is_active|yesno:"Activo,Inactivo" }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item border-0 px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Usuario:</span>
+                            <span class="fw-semibold">{{ usuario.username }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item border-0 px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Email:</span>
+                            <span class="fw-semibold">{{ usuario.email|default:"No especificado" }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item border-0 px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Teléfono:</span>
+                            <span class="fw-semibold">{{ usuario.phone|default:"No especificado" }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item border-0 px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">ID:</span>
+                            <span class="fw-semibold">{{ usuario.id_type }} {{ usuario.id_number }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item border-0 px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Miembro desde:</span>
+                            <span class="fw-semibold">{{ usuario.date_joined|date:"d/m/Y" }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item border-0 px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Último acceso:</span>
+                            <span class="fw-semibold">{{ usuario.last_login|date:"d/m/Y H:i"|default:"Nunca" }}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <h6 class="fw-semibold mb-3">Dirección:</h6>
+                    <div class="bg-light rounded p-3">
+                        {{ usuario.address|default:"No especificada"|linebreaksbr }}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Acciones rápidas -->
+            <div class="admin-card mt-4">
+                <h5 class="fw-bold mb-3">
+                    <i class="fas fa-cogs me-2"></i>Acciones
+                </h5>
+                
+                <div class="d-grid gap-2">
+                    <a href="{% url 'toggle_usuario' usuario.id %}" 
+                    class="btn {% if usuario.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                        <i class="fas {% if usuario.is_active %}fa-user-slash{% else %}fa-user-check{% endif %} me-2"></i>
+                        {% if usuario.is_active %}Desactivar Usuario{% else %}Activar Usuario{% endif %}
+                    </a>
+                    
+                    <a href="{% url 'cambiar_rol' usuario.id %}" 
+                    class="btn btn-outline-warning">
+                        <i class="fas fa-exchange-alt me-2"></i>
+                        Cambiar a {% if usuario.role == 'administrador' %}Cliente{% else %}Administrador{% endif %}
+                    </a>
+                    
+                    <a href="mailto:{{ usuario.email }}" 
+                    class="btn btn-outline-primary" {% if not usuario.email %}disabled{% endif %}>
+                        <i class="fas fa-envelope me-2"></i>
+                        Enviar Email
+                    </a>
+                    
+                    <a href="{% url 'admin_usuarios' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>
+                        Volver a Usuarios
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Columna derecha - Historial y estadísticas -->
+        <div class="col-lg-8">
+            <!-- Estadísticas del usuario -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-4">
+                    <div class="admin-card stat-card text-center">
+                        <div class="card-icon mx-auto mb-3">
+                            <i class="fas fa-shopping-cart"></i>
+                        </div>
+                        <h3 class="fw-bold mb-1">{{ pedidos_usuario|length }}</h3>
+                        <p class="text-muted mb-0">Pedidos Totales</p>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="admin-card stat-card warning text-center">
+                        <div class="card-icon mx-auto mb-3">
+                            <i class="fas fa-money-bill-wave"></i>
+                        </div>
+                        <h3 class="fw-bold mb-1">${{ total_gastado|default:"0"|floatformat:2 }}</h3>
+                        <p class="text-muted mb-0">Total Gastado</p>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <!-- Historial de pedidos -->
+            <div class="admin-card">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fas fa-history me-2 text-primary"></i>Historial de Pedidos
+                    </h5>
+                    <span class="badge bg-primary">{{ pedidos_usuario|length }} pedidos</span>
+                </div>
+                
+                {% if pedidos_usuario %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Pedido #</th>
+                                <th>Fecha</th>
+                                <th>Total</th>
+                                <th>Estado</th>
+                                <th>Método de Pago</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pedido in pedidos_usuario %}
+                            <tr>
+                                <td>
+                                    <strong>#{{ pedido.id }}</strong>
+                                </td>
+                                <td>{{ pedido.order_date|date:"d/m/Y H:i" }}</td>
+                                <td class="fw-bold text-success">${{ pedido.total_amount }}</td>
+                                <td>
+                                    <span class="badge 
+                                        {% if pedido.order_status == 'entregado' %}bg-success
+                                        {% elif pedido.order_status == 'enviado' %}bg-primary
+                                        {% elif pedido.order_status == 'en proceso' %}bg-info
+                                        {% else %}bg-warning{% endif %}">
+                                        {{ pedido.get_order_status_display }}
+                                    </span>
+                                </td>
+                                <td>{{ pedido.get_payment_method_display }}</td>
+                                <td>
+                                    <a href="{% url 'detalle_pedido_admin' pedido.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="text-center mt-3">
+                    <a href="#" class="btn btn-outline-primary btn-sm">
+                        Ver Todos los Pedidos
+                    </a>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-shopping-bag fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">El usuario no ha realizado pedidos</h5>
+                    <p class="text-muted">Aún no hay historial de compras.</p>
+                </div>
+                {% endif %}
+            </div>
+            
+        </div>
+    </div>
+
+
+{% endblock %}
+
+{% block extra_js %}
+
+
+<style>
+    .user-avatar-large {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin: 0 auto;
+    }
+    
+    .list-group-item {
+        padding: 0.75rem 0;
+        border: none;
+    }
+    
+    .stat-card .card-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+    }
+    
+    .stat-card h3 {
+        font-size: 1.75rem;
+    }
+    
+    /* Animaciones */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .admin-card {
+        animation: fadeIn 0.5s ease-out;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .user-avatar-large {
+            width: 80px;
+            height: 80px;
+            font-size: 2rem;
+        }
+        
+        .stat-card h3 {
+            font-size: 1.5rem;
+        }
+        
+        .table-responsive {
+            font-size: 0.85rem;
+        }
+        
+        .btn {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.9rem;
+        }
+    }
+</style>
+{% endblock %}

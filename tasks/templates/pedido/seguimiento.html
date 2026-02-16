@@ -1,0 +1,742 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Seguimiento del Pedido #{{ order.id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .tracking-container {
+        background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+        border-radius: 20px;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        padding: 2rem;
+        margin-top: 1rem;
+        border: 1px solid #e9ecef;
+    }
+    
+    .tracking-header {
+        text-align: center;
+        padding-bottom: 1.5rem;
+        margin-bottom: 2rem;
+        border-bottom: 2px solid #e9ecef;
+    }
+    
+    .tracking-header h1 {
+        color: #2c3e50;
+        font-weight: 800;
+        font-size: 2.5rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .tracking-header .badge {
+        font-size: 1rem;
+        padding: 0.5rem 1.5rem;
+        border-radius: 50px;
+    }
+    
+    /* Estado actual simplificado */
+    .current-status {
+        text-align: center;
+        padding: 2rem;
+        background: white;
+        border-radius: 15px;
+        margin: 2rem 0;
+        border-left: 5px solid {{ estado_actual.color }};
+        box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+    }
+    
+    .current-status-icon {
+        font-size: 3.5rem;
+        color: {{ estado_actual.color }};
+        margin-bottom: 1rem;
+    }
+    
+    .current-status-message {
+        font-size: 1.5rem;
+        color: #2c3e50;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    /* MAPA */
+    .map-container {
+        border-radius: 15px;
+        overflow: hidden;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        margin: 2rem 0;
+        border: 1px solid #dee2e6;
+    }
+    
+    .map-header {
+        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        color: white;
+        padding: 1rem 1.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .map-header h5 {
+        margin: 0;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    #map {
+        height: 450px;
+        width: 100%;
+    }
+    
+    .map-info {
+        padding: 1rem 1.5rem;
+        background: #f8f9fa;
+        border-top: 1px solid #dee2e6;
+    }
+    
+    .map-info-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+    }
+    
+    .map-info-label {
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .map-info-value {
+        color: #2c3e50;
+    }
+    
+    /* INFORMACIÓN */
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1rem;
+        margin: 1.5rem 0;
+    }
+    
+    .info-card {
+        background: white;
+        border-radius: 10px;
+        padding: 1.25rem;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        border: 1px solid #e9ecef;
+    }
+    
+    .info-card h6 {
+        color: #495057;
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .info-card .value {
+        color: #2c3e50;
+        font-weight: 700;
+        font-size: 1.1rem;
+    }
+    
+    /* BOTONES */
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin-top: 2rem;
+        flex-wrap: wrap;
+    }
+    
+    .btn-tracking {
+        padding: 0.75rem 1.5rem;
+        border-radius: 10px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-tracking:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    
+    /* RESPONSIVE */
+    @media (max-width: 768px) {
+        .tracking-container {
+            padding: 1.5rem;
+        }
+        
+        .tracking-header h1 {
+            font-size: 2rem;
+        }
+        
+        .info-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .action-buttons {
+            flex-direction: column;
+        }
+        
+        .btn-tracking {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+    
+    /* ANIMACIONES */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .fade-in-up {
+        animation: fadeInUp 0.6s ease-out;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 fade-in-up">
+    <div class="tracking-container">
+        <!-- Header -->
+        <div class="tracking-header">
+            <h1>
+                <i class="fas fa-map-marked-alt text-primary"></i>
+                Seguimiento del Pedido
+            </h1>
+            <p class="text-muted mb-3">
+                <i class="far fa-calendar-alt me-1"></i>
+                Pedido #{{ order.id }} • {{ order.order_date|date:"d/m/Y H:i" }}
+            </p>
+            <span class="badge 
+                {% if order.order_status == 'entregado' %}bg-success
+                {% elif order.order_status == 'enviado' %}bg-primary
+                {% elif order.order_status == 'en proceso' %}bg-info
+                {% elif order.order_status == 'cancelado' %}bg-danger
+                {% else %}bg-warning{% endif %}">
+                <i class="{{ estado_actual.icono }} me-1"></i>
+                {{ order.get_order_status_display|upper }}
+            </span>
+        </div>
+
+
+        <!-- Mapa (solo si tiene coordenadas válidas) -->
+        {% if tiene_coordenadas %}
+            <div class="map-container">
+                <div class="map-header">
+                    <h5>
+                        <i class="fas fa-location-dot"></i>
+                        Ruta de Entrega
+                    </h5>
+                    <div>
+                        <small class="me-3">
+                            <i class="fas fa-road me-1"></i>
+                            <span data-role="distance">{% if distancia_km %}{{ distancia_km }} km{% else %}Calculando...{% endif %}</span>
+                        </small>
+                        <small class="me-3">
+                            <i class="fas fa-clock me-1"></i>
+                            <span data-role="duration">{% if tiempo_estimado %}{{ tiempo_estimado }} min{% else %}Calculando...{% endif %}</span>
+                        </small>
+                        <button id="refresh-route" class="btn btn-sm btn-outline-light">
+                            <i class="fas fa-redo"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+                <div id="map" 
+                    data-cliente-lat="{{ order.lat }}" 
+                    data-cliente-lng="{{ order.lng }}"
+                    data-tienda-lat="{{ tienda_coords.lat }}"
+                    data-tienda-lng="{{ tienda_coords.lng }}"
+                    data-order-status="{{ order.order_status }}">
+                </div>
+                <div class="p-3 bg-light border-top">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <small class="text-muted">
+                                <i class="fas fa-map-pin text-danger me-1"></i>
+                                <strong>Origen (Tienda):</strong><br>
+                                <span class="ms-3">{{ tienda_coords.direccion }}</span>
+                            </small>
+                        </div>
+                        <div class="col-md-6">
+                            <small class="text-muted">
+                                <i class="fas fa-home text-primary me-1"></i>
+                                <strong>Destino (Cliente):</strong><br>
+                                <span class="ms-3">{{ order.shipping_address|truncatechars:50 }}</span>
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+                <!-- Mensaje si no tiene coordenadas -->
+                <div class="alert alert-warning border-0 text-center py-4">
+                    <i class="fas fa-map-marker-alt fa-3x text-warning mb-3"></i>
+                    <h5 class="fw-bold">Ubicación no disponible para mapa</h5>
+                    <p class="mb-2">
+                        No se pueden mostrar las rutas porque no hay coordenadas válidas para este pedido.
+                    </p>
+                </div>
+        {% endif %}
+
+        <!-- Información del pedido -->
+        <div class="info-grid">
+            <div class="info-card">
+                <h6><i class="fas fa-money-bill-wave text-success"></i> Método de Pago</h6>
+                <div class="value">{{ order.get_payment_method_display }}</div>
+                <small class="text-muted">
+                    {% if order.payment_method != 'efectivo' %}
+                    {% if order.voucher_approved %}
+                    <span class="text-success"><i class="fas fa-check-circle"></i> Verificado</span>
+                    {% else %}
+                    <span class="text-warning"><i class="fas fa-clock"></i> Pendiente</span>
+                    {% endif %}
+                    {% endif %}
+                </small>
+            </div>
+            
+            <div class="info-card">
+                <h6><i class="fas fa-map-marker-alt text-danger"></i> Dirección de Entrega</h6>
+                <div class="value">{{ order.shipping_address|truncatechars:30 }}</div>
+                <small class="text-muted">
+                    <i class="fas fa-user me-1"></i>
+                    {{ order.user.get_full_name|default:order.user.username }}
+                </small>
+            </div>
+            
+            <div class="info-card">
+                <h6><i class="fas fa-receipt text-primary"></i> Total del Pedido</h6>
+                <div class="value text-success">${{ order.total_amount|floatformat:2 }}</div>
+                <small class="text-muted">
+                    <i class="fas fa-box me-1"></i>
+                    {{ order.orderdetail_set.count }} producto(s)
+                </small>
+            </div>
+        </div>
+
+        <!-- Botones de acción -->
+        <div class="action-buttons">
+            <a href="{% url 'detalle_pedido' order.id %}" class="btn btn-outline-primary btn-tracking">
+                <i class="fas fa-receipt"></i> Ver Detalles Completos
+            </a>
+            
+            
+            {% if order.order_status == 'enviado' %}
+            <button class="btn btn-primary btn-tracking" id="contactarRepartidorBtn">
+                <i class="fas fa-phone"></i> Contactar Repartidor
+            </button>
+            {% endif %}
+            
+            <a href="{% url 'historial_pedidos' %}" class="btn btn-outline-secondary btn-tracking">
+                <i class="fas fa-history"></i> Ver Historial
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Google Maps API CON CONFIGURACIÓN PARA VENEZUELA -->
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initMap&language=es&region=VE" async defer></script>
+
+<script>
+    let map;
+    let directionsService;
+    let directionsRenderer;
+    let driverMarker = null;
+    let driverAnimation = null;
+    let routePath = [];
+    let currentDriverPosition = 0;
+    let isDriverActive = false;
+    let animationFrameId = null;
+
+    function initMap() {
+        const mapDiv = document.getElementById('map');
+        
+        if (!mapDiv) return;
+        
+        // OBTENER DATOS
+        const rawClienteLat = mapDiv.dataset.clienteLat;
+        const rawClienteLng = mapDiv.dataset.clienteLng;
+        const rawTiendaLat = mapDiv.dataset.tiendaLat;
+        const rawTiendaLng = mapDiv.dataset.tiendaLng;
+        const orderStatus = mapDiv.dataset.orderStatus || 'pendiente';
+        
+        // CONVERTIR COORDENADAS
+        const clienteLat = parseFloat(rawClienteLat.replace(',', '.'));
+        const clienteLng = parseFloat(rawClienteLng.replace(',', '.'));
+        const tiendaLat = parseFloat(rawTiendaLat.replace(',', '.'));
+        const tiendaLng = parseFloat(rawTiendaLng.replace(',', '.'));
+        
+        // VALIDAR
+        if (isNaN(clienteLat) || isNaN(clienteLng) || 
+            isNaN(tiendaLat) || isNaN(tiendaLng)) {
+            return;
+        }
+        
+        // CREAR MAPA
+        const maracayCenter = { 
+            lat: 10.25219, 
+            lng: -67.60662 
+        };
+        
+        map = new google.maps.Map(mapDiv, {
+            center: maracayCenter,
+            zoom: 14,
+            mapTypeId: 'roadmap',
+            mapTypeControl: true,
+            streetViewControl: false,
+            fullscreenControl: true,
+            zoomControl: true,
+            styles: [
+                {
+                    featureType: 'poi',
+                    elementType: 'labels',
+                    stylers: [{ visibility: 'off' }]
+                }
+            ]
+        });
+        
+        // CREAR MARCADORES CON ANIMACIONES BONITAS
+        const tiendaMarker = new google.maps.Marker({
+            position: { lat: tiendaLat, lng: tiendaLng },
+            map: map,
+            title: 'Mini Mercado',
+            animation: google.maps.Animation.DROP,
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                fillColor: '#e74c3c',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 3,
+                scale: 12
+            },
+            
+        });
+        
+        const clienteMarker = new google.maps.Marker({
+            position: { lat: clienteLat, lng: clienteLng },
+            map: map,
+            title: 'Dirección de Entrega',
+            animation: google.maps.Animation.DROP,
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                fillColor: '#3498db',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 3,
+                scale: 12
+            },
+            
+        });
+        
+        // INICIALIZAR SERVICIOS
+        directionsService = new google.maps.DirectionsService();
+        directionsRenderer = new google.maps.DirectionsRenderer({
+            map: map,
+            suppressMarkers: true,
+            polylineOptions: {
+                strokeColor: orderStatus === 'enviado' ? '#27ae60' : '#3498db',
+                strokeWeight: 5,
+                strokeOpacity: 0.7
+            }
+        });
+        
+        // CALCULAR RUTA
+        calculateRoute(tiendaLat, tiendaLng, clienteLat, clienteLng, orderStatus);
+        
+        // AJUSTAR VISTA
+        const bounds = new google.maps.LatLngBounds();
+        bounds.extend(new google.maps.LatLng(tiendaLat, tiendaLng));
+        bounds.extend(new google.maps.LatLng(clienteLat, clienteLng));
+        map.fitBounds(bounds, { padding: 80 });
+    }
+    
+    function calculateRoute(startLat, startLng, endLat, endLng, orderStatus) {
+        const start = new google.maps.LatLng(startLat, startLng);
+        const end = new google.maps.LatLng(endLat, endLng);
+        
+        directionsService.route({
+            origin: start,
+            destination: end,
+            travelMode: google.maps.TravelMode.DRIVING,
+            language: 'es',
+            region: 'VE',
+            unitSystem: google.maps.UnitSystem.METRIC
+        }, (response, status) => {
+            if (status === 'OK') {
+                directionsRenderer.setDirections(response);
+                
+                // Obtener información de la ruta
+                const route = response.routes[0];
+                if (route.legs && route.legs[0]) {
+                    const leg = route.legs[0];
+                    updateRouteInfo(leg.distance.text, leg.duration.text);
+                    
+                    // GUARDAR RUTA PARA SIMULACIÓN
+                    routePath = route.overview_path;
+                    
+                    // INICIAR SIMULACIÓN SOLO SI EL PEDIDO ESTÁ ENVIADO
+                    if (orderStatus === 'enviado') {
+                        startDriverSimulation(routePath, startLat, startLng);
+                    }
+                }
+                
+            } else {
+                // Ruta alternativa simple
+                routePath = [start, end];
+                
+                // Aún intentar simulación si está enviado
+                if (orderStatus === 'enviado') {
+                    startDriverSimulation(routePath, startLat, startLng);
+                }
+            }
+        });
+    }
+    
+    function startDriverSimulation(path, startLat, startLng) {
+        // Limpiar simulación anterior si existe
+        stopDriverSimulation();
+        
+        isDriverActive = true;
+        
+        // marcador del repartidor 
+        driverMarker = new google.maps.Marker({
+            position: { lat: startLat, lng: startLng },
+            map: map,
+            title: 'Repartidor en camino',
+            
+            animation: null,
+            // SOLO EL ICONO 
+            icon: {
+                url: "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3e%3ctext x='50' y='70' font-size='80' text-anchor='middle' dominant-baseline='middle' fill='%23f39c12'%3e🏍️%3c/text%3e%3c/svg%3e",
+                scaledSize: new google.maps.Size(40, 40),
+                anchor: new google.maps.Point(20, 35)
+            }
+        });
+        
+        // ANIMACIÓN SUAVIZADA CON requestAnimationFrame
+        currentDriverPosition = 0;
+        const totalPoints = path.length;
+        
+        // Duración total de la animación 
+        const totalDuration = 60000; // 60 segundos para todo el recorrido
+        let startTime = null;
+        
+        function animate(currentTime) {
+            if (!startTime) startTime = currentTime;
+            const elapsed = currentTime - startTime;
+            
+            // Calcular progreso (0 a 1)
+            let progress = Math.min(elapsed / totalDuration, 1);
+            
+            // Aplicar easing para movimiento más natural (suave al inicio y fin)
+            progress = easeInOutCubic(progress);
+            
+            // Calcular posición en el camino
+            const targetIndex = progress * (totalPoints - 1);
+            const index = Math.floor(targetIndex);
+            const segmentProgress = targetIndex - index;
+            
+            // Verificar si llegó al final
+            if (index >= totalPoints - 1) {
+                const lastPoint = path[totalPoints - 1];
+                driverMarker.setPosition({ 
+                    lat: lastPoint.lat(), 
+                    lng: lastPoint.lng() 
+                });
+                
+                // Terminar animación
+                stopDriverSimulation();
+                showDriverArrived();
+                return;
+            }
+            
+            // Interpolación lineal entre puntos para movimiento suave
+            const point1 = path[index];
+            const point2 = path[index + 1];
+            
+            const lat = point1.lat() + (point2.lat() - point1.lat()) * segmentProgress;
+            const lng = point1.lng() + (point2.lng() - point1.lng()) * segmentProgress;
+            
+            // Actualizar posición del marcador
+            driverMarker.setPosition({ lat: lat, lng: lng });
+            
+            // Actualizar progreso visual
+            updateDriverProgress(Math.round(progress * 100));
+            
+            // Continuar animación si aún no terminó
+            if (progress < 1 && isDriverActive) {
+                animationFrameId = requestAnimationFrame(animate);
+            }
+        }
+        
+        // Función de easing para movimiento suave
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+        
+        // Iniciar animación
+        animationFrameId = requestAnimationFrame(animate);
+    }
+    
+    function updateDriverProgress(progress) {
+        const progressElement = document.getElementById('driver-progress');
+        if (progressElement) {
+            progressElement.style.width = progress + '%';
+            progressElement.textContent = progress + '%';
+        }
+    }
+    
+    function showDriverArrived() {
+        if (!driverMarker) return;
+        
+        // Cambiar icono cuando llega
+        driverMarker.setIcon({
+            url: "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3e%3ctext x='50' y='70' font-size='80' text-anchor='middle' dominant-baseline='middle' fill='%2327ae60'%3e✓%3c/text%3e%3c/svg%3e",
+            scaledSize: new google.maps.Size(40, 40),
+            anchor: new google.maps.Point(20, 35)
+        });
+        
+        driverMarker.setTitle('¡Repartidor llegó a destino!');
+        
+        // Animación final de llegada
+        driverMarker.setAnimation(google.maps.Animation.BOUNCE);
+        setTimeout(() => {
+            if (driverMarker) {
+                driverMarker.setAnimation(null);
+            }
+        }, 3000);
+    }
+    
+    function stopDriverSimulation() {
+        isDriverActive = false;
+        
+        // Detener intervalos
+        if (driverAnimation) {
+            clearInterval(driverAnimation);
+            driverAnimation = null;
+        }
+        
+        // Detener animation frames
+        if (animationFrameId) {
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = null;
+        }
+    }
+    
+    function updateRouteInfo(distance, duration) {
+        const distanceElement = document.querySelector('[data-role="distance"]');
+        const durationElement = document.querySelector('[data-role="duration"]');
+        
+        if (distanceElement) {
+            distanceElement.textContent = distance;
+        }
+        if (durationElement) {
+            durationElement.textContent = duration;
+        }
+    }
+    
+    // INICIALIZACIÓN
+    document.addEventListener('DOMContentLoaded', function() {
+        // Botón para actualizar ruta
+        const refreshBtn = document.getElementById('refresh-route');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', function() {
+                const mapDiv = document.getElementById('map');
+                if (mapDiv && mapDiv.dataset) {
+                    const clienteLat = parseFloat(mapDiv.dataset.clienteLat.replace(',', '.'));
+                    const clienteLng = parseFloat(mapDiv.dataset.clienteLng.replace(',', '.'));
+                    const tiendaLat = parseFloat(mapDiv.dataset.tiendaLat.replace(',', '.'));
+                    const tiendaLng = parseFloat(mapDiv.dataset.tiendaLng.replace(',', '.'));
+                    const orderStatus = mapDiv.dataset.orderStatus || 'pendiente';
+                    
+                    if (!isNaN(clienteLat) && !isNaN(clienteLng) && 
+                        !isNaN(tiendaLat) && !isNaN(tiendaLng)) {
+                        calculateRoute(tiendaLat, tiendaLng, clienteLat, clienteLng, orderStatus);
+                    }
+                }
+            });
+        }
+        
+        // Botón para contactar repartidor
+        const contactarBtn = document.getElementById('contactarRepartidorBtn');
+        if (contactarBtn) {
+            contactarBtn.addEventListener('click', function() {
+                const modalHtml = `
+                    <div class="modal fade" id="driverModal" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header bg-warning text-white">
+                                    <h5 class="modal-title">
+                                        <i class="fas fa-motorcycle me-2"></i>Contactar Repartidor
+                                    </h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body text-center">
+                                    <div class="mb-3">
+                                        <i class="fas fa-motorcycle fa-3x text-warning"></i>
+                                    </div>
+                                    <h5>Carlos Pérez</h5>
+                                    <p class="text-muted">Repartidor asignado</p>
+                                    
+                                    <div class="alert alert-warning mt-3">
+                                        <i class="fas fa-info-circle me-2"></i>
+                                        El repartidor está en camino a tu ubicación
+                                    </div>
+                                    
+                                    <div class="mt-4">
+                                        <a href="tel:+584125551234" class="btn btn-warning btn-lg w-100">
+                                            <i class="fas fa-phone me-2"></i>Llamar: 0412-5551234
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                                        Cerrar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                if (!document.getElementById('driverModal')) {
+                    document.body.insertAdjacentHTML('beforeend', modalHtml);
+                }
+                
+                const modal = new bootstrap.Modal(document.getElementById('driverModal'));
+                modal.show();
+            });
+        }
+        
+        // Si Google Maps no se cargó automáticamente
+        setTimeout(function() {
+            if (typeof google === 'undefined' || typeof google.maps === 'undefined') {
+                const script = document.createElement('script');
+                script.src = 'https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=initMap&language=es&region=VE';
+                script.async = true;
+                script.defer = true;
+                document.head.appendChild(script);
+            }
+        }, 2000);
+    });
+    
+    // Manejar errores de Google Maps
+    window.gm_authFailure = function() {
+        console.error("Error de autenticación de Google Maps");
+    };
+</script>
+{% endblock %}

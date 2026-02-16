@@ -1,0 +1,1139 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Finalizar Compra{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Estilos adicionales para el mapa */
+    .map-container {
+        position: relative;
+    }
+    #map {
+        border: 2px solid #dee2e6;
+        border-radius: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Encabezado -->
+    <div class="mb-4">
+        <h2 class="fw-bold">
+            <i class="fas fa-credit-card text-primary me-2"></i>Finalizar Compra
+        </h2>
+        <p class="text-muted mb-0">Completa los datos para confirmar tu pedido</p>
+    </div>
+
+    <div class="row">
+        <!-- Formulario -->
+        <div class="col-lg-8 mb-4">
+            <div class="bg-light p-4 rounded">
+                <form method="POST" enctype="multipart/form-data" id="checkout-form">
+                    {% csrf_token %}
+
+                    <!-- Campos ocultos para coordenadas -->
+                    {{ form.lat }}
+                    {{ form.lng }}
+
+                    <!-- Método de pago -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-money-bill-wave me-1"></i>Método de Pago
+                        </label>
+                        {{ form.payment_method }}
+                        {% if form.payment_method.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ form.payment_method.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Información de pago  -->
+                    <div id="payment-info-container" class="mb-4" style="display: none;">
+                        <div class="card border-primary">
+                            <div class="card-header bg-primary text-white">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-info-circle me-2"></i>Información para el pago
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div id="payment-details">
+                                    <!-- Aquí se mostrarán los datos de pago -->
+                                </div>
+                                
+                                <!-- Botón para copiar todos los datos -->
+                                <div id="copy-all-container" style="display: none;">
+                                    <hr class="my-3">
+                                    <button type="button" id="copy-all-btn" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-copy me-1"></i>Copiar todos los datos
+                                    </button>
+                                    <span id="copy-success" class="text-success small ms-2" style="display: none;">
+                                        <i class="fas fa-check"></i> ¡Copiado!
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Campo para subir comprobante  -->
+                    <div id="voucher-container" class="mb-4" style="display: none;">
+                        <div class="card border-warning">
+                            <div class="card-header bg-warning text-dark">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-file-upload me-2"></i>Comprobante de Pago
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">
+                                        Sube tu comprobante:
+                                    </label>
+                                    {{ form.payment_voucher }}
+                                    {% if form.payment_voucher.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.payment_voucher.errors }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="form-text">
+                                        Sube una foto o captura de pantalla del comprobante de pago.
+                                        Formatos aceptados: JPG, PNG, PDF. Tamaño máximo: 5MB
+                                    </div>
+                                </div>
+                                
+                                <!-- Vista previa del comprobante -->
+                                <div id="voucher-preview" class="text-center" style="display: none;">
+                                    <div class="mb-2">
+                                        <small class="text-muted">Vista previa:</small>
+                                    </div>
+                                    <div class="position-relative d-inline-block">
+                                        <img id="preview-image" src="#" alt="Vista previa" 
+                                             class="img-fluid rounded border" style="max-height: 200px;">
+                                        <button type="button" id="remove-preview" class="btn btn-sm btn-outline-danger position-absolute top-0 end-0 m-1">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                    <div class="mt-2">
+                                        <button type="button" id="rotate-left" class="btn btn-sm btn-outline-secondary">
+                                            <i class="fas fa-undo"></i>
+                                        </button>
+                                        <button type="button" id="rotate-right" class="btn btn-sm btn-outline-secondary">
+                                            <i class="fas fa-redo"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dirección de envío -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-map-marker-alt me-1"></i>Dirección de Envío
+                        </label>
+                        {{ form.shipping_address }}
+                        {% if form.shipping_address.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ form.shipping_address.errors }}
+                        </div>
+                        {% endif %}
+                        <div class="form-text">
+                            Escribe tu dirección completa o selecciónala en el mapa
+                        </div>
+                    </div>
+
+                    <!-- Mapa -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-bold mb-0">
+                                <i class="fas fa-map me-1"></i>Selecciona tu ubicación
+                            </label>
+                            <button type="button" id="get-current-location" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-location-crosshairs me-1"></i>Usar mi ubicación
+                            </button>
+                        </div>
+                        <div class="map-container">
+                            <div id="map" style="height: 350px;"></div>
+                        </div>
+                        <div class="form-text mt-2">
+                            Haz clic en el mapa para marcar tu ubicación exacta
+                        </div>
+                    </div>
+
+                    <!-- Botones -->
+                    <div class="d-flex justify-content-between pt-3 border-top">
+                        <a href="{% url 'ver_carrito' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-1"></i>Volver al Carrito
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="submit-btn">
+                            <i class="fas fa-check-circle me-1"></i>Confirmar Pedido
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Resumen -->
+        <div class="col-lg-4">
+            <div class="bg-light p-4 rounded">
+                <h5 class="fw-bold mb-3">
+                    <i class="fas fa-receipt me-2"></i>Resumen del Pedido
+                </h5>
+                
+                <!-- Lista de productos -->
+                <div class="mb-4">
+                    {% for product_id, item in carrito.items %}
+                    <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
+                        <div>
+                            <small class="d-block">{{ item.nombre }}</small>
+                            <small class="text-muted">Cantidad: {{ item.cantidad }}</small>
+                        </div>
+                        <div class="text-end">
+                            <small class="d-block">${{ item.precio }} c/u</small>
+                            <strong>${{ item.subtotal_formatted }}</strong>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- Total -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Subtotal:</span>
+                        <strong>${{ total|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Envío:</span>
+                        <span class="text-success">Gratis</span>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <h5 class="mb-0">Total:</h5>
+                        <h4 class="mb-0 text-primary">${{ total|floatformat:2 }}</h4>
+                    </div>
+                </div>
+
+                <!-- Información importante -->
+                <div class="alert alert-info border-0 small mt-4">
+                    <div class="d-flex">
+                        <i class="fas fa-info-circle me-2 mt-1"></i>
+                        <div>
+                            <strong>Información importante:</strong> 
+                            <ul class="mb-0 mt-1 ps-3">
+                                <li>Tu pedido será procesado una vez confirmes la compra</li>
+                                <li>Si eliges pago móvil o transferencia, sube el comprobante</li>
+                                <li>El tiempo de entrega es de máximo 24 horas</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Google Maps API CON CONFIGURACIÓN PARA VENEZUELA -->
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&language=es&region=VE"></script>
+
+<script>
+    $(document).ready(function() {
+        // Datos de pago según el método seleccionado 
+        const paymentMethods = {
+            'efectivo': {
+                showVoucher: false,
+                showCopyButton: false,
+                details: `
+                    <div class="mb-3">
+                        <h6 class="fw-bold text-success mb-2">
+                            <i class="fas fa-money-bill-wave me-2"></i>Pago en Efectivo
+                        </h6>
+                        <p class="mb-0">Pagarás en efectivo al recibir tu pedido. No es necesario realizar transferencia previa.</p>
+                    </div>
+                    <div class="alert alert-warning border-0 small mb-0">
+                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        <strong>Importante:</strong> Ten el dinero exacto o cambio disponible para agilizar la entrega.
+                    </div>
+                `
+            },
+            'pago movil': {
+                showVoucher: true,
+                showCopyButton: true,
+                copyData: "J-30000000-0\n0424-0000000\n0105",
+                details: `
+                    <div class="mb-3">
+                        <h6 class="fw-bold text-primary mb-2">
+                            <i class="fas fa-mobile-alt me-2"></i>Pago Móvil - Banco de Venezuela
+                        </h6>
+                        <div class="mb-3">
+                            <p class="mb-2">Realiza el pago móvil con los siguientes datos:</p>
+                            <div class="bg-light p-3 rounded border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong>Cédula/RIF:</strong>
+                                    <span class="text-primary copyable-data" data-copy="J-30000000-0">
+                                        <span class="user-select-all">J-30000000-0</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary copy-btn ms-2" title="Copiar">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong>Teléfono:</strong>
+                                    <span class="text-primary copyable-data" data-copy="0424-0000000">
+                                        <span class="user-select-all">0424-0000000</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary copy-btn ms-2" title="Copiar">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <strong>Banco:</strong>
+                                    <span class="text-primary copyable-data" data-copy="0105">
+                                        <span class="user-select-all">0105</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary copy-btn ms-2" title="Copiar">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning border-0 small mb-0">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            <strong>Instrucciones:</strong> Transfiere el monto exacto (<strong>${{ total|floatformat:2 }}</strong>) usando estos datos y sube el comprobante.
+                        </div>
+                    </div>
+                `
+            },
+            'transferencia': {
+                showVoucher: true,
+                showCopyButton: true,
+                copyData: "J-30000000-0\n01020500000000000000\nMINI MERCADO",
+                details: `
+                    <div class="mb-3">
+                        <h6 class="fw-bold text-primary mb-2">
+                            <i class="fas fa-university me-2"></i>Transferencia Bancaria - Banco de Venezuela
+                        </h6>
+                        <div class="mb-3">
+                            <p class="mb-2">Realiza la transferencia con los siguientes datos:</p>
+                            <div class="bg-light p-3 rounded border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong>Cédula/RIF:</strong>
+                                    <span class="text-primary copyable-data" data-copy="J-30000000-0">
+                                        <span class="user-select-all">J-30000000-0</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary copy-btn ms-2" title="Copiar">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong>Número de Cuenta:</strong>
+                                    <span class="text-primary copyable-data" data-copy="01020500000000000000">
+                                        <span class="user-select-all">01020500000000000000</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary copy-btn ms-2" title="Copiar">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <strong>Nombre:</strong>
+                                    <span class="text-primary copyable-data" data-copy="MINI MERCADO">
+                                        <span class="user-select-all">MINI MERCADO</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary copy-btn ms-2" title="Copiar">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning border-0 small mb-0">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            <strong>Instrucciones:</strong> Transfiere el monto exacto (<strong>${{ total|floatformat:2 }}</strong>) usando estos datos y sube el comprobante.
+                        </div>
+                    </div>
+                `
+            }
+        };
+
+        // Referencias a elementos
+        const paymentMethodSelect = $('#id_payment_method');
+        const paymentInfoContainer = $('#payment-info-container');
+        const paymentDetails = $('#payment-details');
+        const voucherContainer = $('#voucher-container');
+        const voucherInput = $('#id_payment_voucher');
+        const voucherPreview = $('#voucher-preview');
+        const previewImage = $('#preview-image');
+        const removePreviewBtn = $('#remove-preview');
+        const checkoutForm = $('#checkout-form');
+        const submitBtn = $('#submit-btn');
+        const copyAllBtn = $('#copy-all-btn');
+        const copyAllContainer = $('#copy-all-container');
+        const copySuccess = $('#copy-success');
+        const rotateLeftBtn = $('#rotate-left');
+        const rotateRightBtn = $('#rotate-right');
+        const getCurrentLocationBtn = $('#get-current-location');
+        const addressInput = $('#id_shipping_address');
+        const latInput = $('#id_lat');
+        const lngInput = $('#id_lng');
+
+        // Variables para Google Maps
+        let map;
+        let marker;
+        let geocoder;
+        let autocomplete;
+
+        // Coordenadas iniciales del negocio
+        const storeLat = 10.25219;
+        const storeLng = -67.60662;
+
+        // FUNCIÓN PARA INICIALIZAR GOOGLE MAPS
+        function initMap() {
+            console.log("Inicializando Google Maps para Venezuela...");
+            
+            // Verificar que el elemento mapa existe
+            const mapElement = document.getElementById('map');
+            if (!mapElement) {
+                console.error("Elemento #map no encontrado");
+                return;
+            }
+            
+            // Crear mapa
+            map = new google.maps.Map(mapElement, {
+                center: { lat: storeLat, lng: storeLng },
+                zoom: 14,
+                mapTypeId: 'roadmap',
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: true,
+                zoomControl: true,
+                styles: [
+                    {
+                        featureType: 'poi',
+                        elementType: 'labels',
+                        stylers: [{ visibility: 'off' }]
+                    },
+                    {
+                        featureType: 'transit',
+                        elementType: 'labels',
+                        stylers: [{ visibility: 'off' }]
+                    }
+                ]
+            });
+
+            // Inicializar geocoder CON PARÁMETROS PARA VENEZUELA
+            geocoder = new google.maps.Geocoder();
+
+            // Crear marcador inicial
+            marker = new google.maps.Marker({
+                position: { lat: storeLat, lng: storeLng },
+                map: map,
+                draggable: true,
+                title: 'Mini Mercado',
+                animation: google.maps.Animation.DROP,
+                icon: {
+                    url: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+                }
+            });
+
+            // InfoWindow para el marcador
+            const infowindow = new google.maps.InfoWindow({
+                content: '<strong>Mini Mercado</strong><br>Galería Plaza, Maracay<br><small>Arrastra el marcador a tu ubicación</small>'
+            });
+            
+            // Mostrar InfoWindow al inicio
+            infowindow.open(map, marker);
+            
+            marker.addListener('click', () => {
+                infowindow.open(map, marker);
+            });
+
+            // Escuchar arrastre del marcador
+            marker.addListener('dragend', function() {
+                updateLocation(marker.getPosition());
+            });
+
+            // Escuchar clic en el mapa
+            map.addListener('click', function(event) {
+                marker.setPosition(event.latLng);
+                updateLocation(event.latLng);
+                infowindow.setContent('Tu ubicación seleccionada<br><small>Arrastra para ajustar</small>');
+            });
+
+            // INICIALIZAR AUTOCOMPLETE PARA DIRECCIONES VENEZOLANAS
+            try {
+                autocomplete = new google.maps.places.Autocomplete(addressInput[0], {
+                    types: ['address'],
+                    componentRestrictions: { country: 've' },
+                    fields: ['address_components', 'geometry', 'formatted_address', 'name'],
+                    language: 'es',
+                    region: 'VE'
+                });
+
+                // Escuchar cambios en el autocomplete
+                autocomplete.addListener('place_changed', function() {
+                    const place = autocomplete.getPlace();
+                    console.log("Lugar seleccionado:", place);
+                    
+                    if (!place.geometry) {
+                        console.log("No se encontró geometría para: " + place.name);
+                        showNotification('Dirección no encontrada. Por favor, selecciona una dirección válida.', 'error');
+                        return;
+                    }
+                    
+                    // Centrar mapa en la ubicación seleccionada
+                    map.setCenter(place.geometry.location);
+                    map.setZoom(17);
+                    
+                    // Mover marcador
+                    marker.setPosition(place.geometry.location);
+                    
+                    // Actualizar coordenadas
+                    updateLocation(place.geometry.location);
+                    
+                    // Mostrar dirección formateada
+                    if (place.formatted_address) {
+                        const formattedAddress = formatGoogleAddress(place);
+                        addressInput.val(formattedAddress);
+                        showNotification('Dirección encontrada correctamente', 'success');
+                    }
+                });
+            } catch (error) {
+                console.error("Error inicializando autocomplete:", error);
+                showNotification('Error al cargar el autocompletado de direcciones', 'error');
+            }
+
+            // Establecer coordenadas iniciales
+            latInput.val(storeLat);
+            lngInput.val(storeLng);
+            
+            console.log("Google Maps inicializado correctamente");
+        }
+
+        // FUNCIÓN PARA ACTUALIZAR LA UBICACIÓN
+        function updateLocation(location) {
+            const lat = location.lat();
+            const lng = location.lng();
+            
+            console.log("Actualizando ubicación:", lat, lng);
+            
+            // Actualizar campos ocultos
+            latInput.val(lat.toFixed(6));
+            lngInput.val(lng.toFixed(6));
+            
+            // Obtener dirección usando reverse geocoding CON PARÁMETROS PARA VENEZUELA
+            geocoder.geocode({ 
+                location: location,
+                language: 'es',
+                region: 've'
+            }, function(results, status) {
+                if (status === 'OK' && results[0]) {
+                    // Formatear dirección para Venezuela
+                    const address = formatGoogleAddress(results[0]);
+                    addressInput.val(address);
+                    console.log("Dirección obtenida:", address);
+                } else {
+                    console.log("Geocoder falló:", status);
+                    // Si falla, mantener la dirección actual
+                    showNotification('No se pudo obtener la dirección exacta. Por favor, escríbela manualmente.', 'warning');
+                }
+            });
+        }
+
+        // FUNCIÓN PARA FORMATEAR DIRECCIONES DE GOOGLE MAPS PARA VENEZUELA
+        function formatGoogleAddress(result) {
+            if (!result) return '';
+            
+            let address = '';
+            const addressComponents = result.address_components || [];
+            const formattedAddress = result.formatted_address || '';
+            
+            // Si ya tenemos una dirección formateada, limpiarla
+            if (formattedAddress) {
+                address = formattedAddress;
+                
+                // Eliminar "Venezuela" si está al final
+                if (address.endsWith(', Venezuela')) {
+                    address = address.slice(0, -11).trim();
+                }
+                
+                // Eliminar código postal si está al final (4 dígitos)
+                address = address.replace(/, \d{4}$/, '');
+                
+                // Simplificar términos comunes
+                address = address
+                    .replace(/Avenida/g, 'Av.')
+                    .replace(/Calle/g, 'Calle')
+                    .replace(/Carretera/g, 'Carr.')
+                    .replace(/Urbanización/g, 'Urb.')
+                    .replace(/Sector/g, 'Sect.')
+                    .replace(/Municipio/g, 'Mcpio.')
+                    .replace(/Parroquia/g, 'Pq.')
+                    .replace(/Estado/g, 'Edo.');
+                
+                return address;
+            }
+            
+            // Si no hay dirección formateada, construirla manualmente
+            let streetNumber = '';
+            let route = '';
+            let neighborhood = '';
+            let locality = '';
+            let administrativeAreaLevel2 = '';
+            let administrativeAreaLevel1 = '';
+            
+            for (let component of addressComponents) {
+                const types = component.types;
+                
+                if (types.includes('street_number')) {
+                    streetNumber = component.long_name;
+                } else if (types.includes('route')) {
+                    route = component.long_name;
+                } else if (types.includes('neighborhood') || types.includes('sublocality')) {
+                    neighborhood = component.long_name;
+                } else if (types.includes('locality')) {
+                    locality = component.long_name;
+                } else if (types.includes('administrative_area_level_2')) {
+                    administrativeAreaLevel2 = component.long_name;
+                } else if (types.includes('administrative_area_level_1')) {
+                    administrativeAreaLevel1 = component.long_name;
+                }
+            }
+            
+            // Construir dirección en formato venezolano
+            if (route) {
+                address = route;
+                if (streetNumber) {
+                    address += ' #' + streetNumber;
+                }
+            }
+            
+            if (neighborhood) {
+                if (address) address += ', ';
+                address += neighborhood;
+            }
+            
+            if (locality && locality !== 'Maracay') {
+                if (address) address += ', ';
+                address += locality;
+            }
+            
+            if (administrativeAreaLevel1) {
+                if (address) address += ', ';
+                address += 'Edo. ' + administrativeAreaLevel1;
+            }
+            
+            return address || 'Dirección no especificada';
+        }
+
+        // FUNCIÓN PARA OBTENER UBICACIÓN ACTUAL
+        function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                showNotification('Tu navegador no soporta geolocalización', 'error');
+                return;
+            }
+            
+            showNotification('Obteniendo tu ubicación...', 'info');
+            
+            // Deshabilitar botón mientras se obtiene la ubicación
+            getCurrentLocationBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i>Obteniendo...');
+            
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const pos = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude
+                    };
+                    
+                    console.log("Ubicación obtenida:", pos);
+                    
+                    // Centrar mapa
+                    map.setCenter(pos);
+                    map.setZoom(17);
+                    
+                    // Mover marcador
+                    marker.setPosition(pos);
+                    
+                    // Actualizar dirección CON FORMATO VENEZOLANO
+                    geocoder.geocode({ 
+                        location: pos,
+                        language: 'es',
+                        region: 've'
+                    }, function(results, status) {
+                        getCurrentLocationBtn.prop('disabled', false).html('<i class="fas fa-location-crosshairs me-1"></i>Usar mi ubicación');
+                        
+                        if (status === 'OK' && results[0]) {
+                            const address = formatGoogleAddress(results[0]);
+                            addressInput.val(address);
+                            updateLocation(pos);
+                            showNotification('Ubicación obtenida correctamente', 'success');
+                        } else {
+                            updateLocation(pos);
+                            showNotification('Ubicación obtenida. Por favor verifica la dirección.', 'warning');
+                        }
+                    });
+                },
+                function(error) {
+                    getCurrentLocationBtn.prop('disabled', false).html('<i class="fas fa-location-crosshairs me-1"></i>Usar mi ubicación');
+                    
+                    let errorMessage = 'No se pudo obtener tu ubicación. ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = 'Permiso denegado. Por favor habilita la ubicación en tu navegador y recarga la página.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = 'Información de ubicación no disponible.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = 'Tiempo de espera agotado. Por favor inténtalo de nuevo.';
+                            break;
+                        default:
+                            errorMessage = 'Error desconocido al obtener la ubicación.';
+                    }
+                    showNotification(errorMessage, 'error');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        // FUNCIÓN PARA ACTUALIZAR LA INFORMACIÓN DE PAGO
+        function updatePaymentInfo() {
+            const selectedMethod = paymentMethodSelect.val();
+            
+            if (!selectedMethod) {
+                paymentInfoContainer.hide();
+                voucherContainer.hide();
+                voucherInput.removeAttr('required');
+                copyAllContainer.hide();
+                return;
+            }
+            
+            const methodData = paymentMethods[selectedMethod];
+            
+            if (methodData) {
+                // Mostrar información de pago
+                paymentDetails.html(methodData.details);
+                paymentInfoContainer.show();
+                
+                // Mostrar/ocultar campo de comprobante
+                if (methodData.showVoucher) {
+                    voucherContainer.show();
+                    voucherInput.attr('required', 'required');
+                } else {
+                    voucherContainer.hide();
+                    voucherInput.removeAttr('required');
+                }
+                
+                // Mostrar/ocultar botón para copiar todo
+                if (methodData.showCopyButton) {
+                    copyAllContainer.show();
+                    copyAllBtn.data('copy-data', methodData.copyData);
+                } else {
+                    copyAllContainer.hide();
+                }
+                
+                // Reactivar eventos de copia
+                setTimeout(initCopyButtons, 100);
+            } else {
+                paymentInfoContainer.hide();
+                voucherContainer.hide();
+                copyAllContainer.hide();
+            }
+        }
+
+        // FUNCIÓN PARA INICIALIZAR BOTONES DE COPIA
+        function initCopyButtons() {
+            $('.copy-btn').off('click').on('click', function() {
+                const dataToCopy = $(this).closest('.copyable-data').data('copy');
+                copyToClipboard(dataToCopy);
+                
+                // Mostrar feedback
+                const originalHtml = $(this).html();
+                $(this).html('<i class="fas fa-check text-success"></i>');
+                setTimeout(() => {
+                    $(this).html(originalHtml);
+                }, 1500);
+            });
+        }
+
+        // FUNCIÓN PARA COPIAR AL PORTAPAPELES
+        function copyToClipboard(text) {
+            const tempInput = $('<textarea>');
+            $('body').append(tempInput);
+            tempInput.val(text).select();
+            document.execCommand('copy');
+            tempInput.remove();
+            
+            // Mostrar notificación
+            showNotification('¡Copiado al portapapeles!', 'success');
+        }
+
+        // FUNCIÓN PARA MOSTRAR NOTIFICACIÓN
+        function showNotification(message, type) {
+            const notification = $(`
+                <div class="position-fixed top-0 end-0 m-3 p-3 rounded shadow-sm" 
+                     style="z-index: 9999; background-color: ${type === 'success' ? '#d1e7dd' : '#f8d7da'};
+                            color: ${type === 'success' ? '#0f5132' : '#842029'};">
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+                    ${message}
+                </div>
+            `);
+            
+            $('body').append(notification);
+            
+            setTimeout(() => {
+                notification.fadeOut(300, function() {
+                    $(this).remove();
+                });
+            }, 3000);
+        }
+
+        // Variables para rotación de imagen
+        let currentRotation = 0;
+
+        // ESCUCHAR CAMBIOS EN EL MÉTODO DE PAGO
+        paymentMethodSelect.change(updatePaymentInfo);
+
+        // COPIAR TODOS LOS DATOS
+        copyAllBtn.click(function() {
+            const dataToCopy = $(this).data('copy-data');
+            if (dataToCopy) {
+                copyToClipboard(dataToCopy);
+                
+                // Mostrar feedback en el botón
+                copySuccess.show();
+                setTimeout(() => {
+                    copySuccess.hide();
+                }, 2000);
+            }
+        });
+
+        // VISTA PREVIA DEL COMPROBANTE
+        voucherInput.change(function(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                if (file.size > 5 * 1024 * 1024) { // 5MB
+                    showNotification('El archivo es demasiado grande. Máximo 5MB.', 'error');
+                    $(this).val('');
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.attr('src', e.target.result);
+                    voucherPreview.show();
+                    currentRotation = 0;
+                    previewImage.css('transform', `rotate(${currentRotation}deg)`);
+                }
+                reader.readAsDataURL(file);
+            } else {
+                voucherPreview.hide();
+            }
+        });
+
+        // ELIMINAR VISTA PREVIA
+        removePreviewBtn.click(function() {
+            voucherInput.val('');
+            voucherPreview.hide();
+            previewImage.attr('src', '#');
+            currentRotation = 0;
+        });
+
+        // ROTAR IMAGEN A LA IZQUIERDA
+        rotateLeftBtn.click(function() {
+            currentRotation -= 90;
+            previewImage.css('transform', `rotate(${currentRotation}deg)`);
+        });
+
+        // ROTAR IMAGEN A LA DERECHA
+        rotateRightBtn.click(function() {
+            currentRotation += 90;
+            previewImage.css('transform', `rotate(${currentRotation}deg)`);
+        });
+
+        // VALIDACIÓN ANTES DE ENVIAR
+        checkoutForm.on('submit', function(e) {
+            // Validar ubicación
+            const lat = latInput.val();
+            const lng = lngInput.val();
+            const address = addressInput.val().trim();
+            
+            if (!lat || !lng || lat === storeLat.toString() || lng === storeLng.toString()) {
+                e.preventDefault();
+                showNotification('Por favor, selecciona tu ubicación en el mapa arrastrando el marcador.', 'error');
+                map.setCenter({ lat: storeLat, lng: storeLng });
+                map.setZoom(14);
+                return false;
+            }
+            
+            // Validar dirección
+            if (!address || address.length < 10) {
+                e.preventDefault();
+                showNotification('Por favor, ingresa tu dirección completa.', 'error');
+                addressInput.focus();
+                return false;
+            }
+            
+            // Validar método de pago
+            const selectedMethod = paymentMethodSelect.val();
+            if (!selectedMethod) {
+                e.preventDefault();
+                showNotification('Por favor, selecciona un método de pago.', 'error');
+                return false;
+            }
+            
+            // Validar comprobante para métodos digitales
+            const methodData = paymentMethods[selectedMethod];
+            if (methodData && methodData.showVoucher && !voucherInput.val()) {
+                e.preventDefault();
+                showNotification('Por favor, sube el comprobante de pago.', 'error');
+                return false;
+            }
+            
+            // Mostrar loading
+            submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i>Procesando...');
+            
+            return true;
+        });
+
+        // EVENTO PARA BOTÓN DE UBICACIÓN ACTUAL
+        getCurrentLocationBtn.click(getCurrentLocation);
+
+        // INICIALIZACIÓN
+        $(function () {
+            // Inicializar tooltips
+            $('[data-bs-toggle="tooltip"]').tooltip();
+            
+            // Inicializar información de pago
+            updatePaymentInfo();
+            
+            // Verificar si Google Maps está cargado
+            if (typeof google === 'undefined') {
+                console.log("Google Maps no cargado, cargando manualmente...");
+                const script = document.createElement('script');
+                script.src = 'https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=initMap&language=es&region=VE';
+                script.async = true;
+                script.defer = true;
+                document.head.appendChild(script);
+            } else {
+                // Si ya está cargado, inicializar mapa
+                setTimeout(initMap, 100);
+            }
+            
+            // Configurar autocomplete manual si Google no funciona bien
+            setTimeout(function() {
+                if (!window.google || !window.google.maps) {
+                    console.log("Google Maps no disponible, usando autocomplete manual");
+                    setupManualAutocomplete();
+                }
+            }, 5000);
+        });
+
+        // CONFIGURACIÓN DE AUTOCOMPLETE MANUAL PARA VENEZUELA
+        function setupManualAutocomplete() {
+            console.log("Configurando autocomplete manual...");
+            
+            addressInput.attr('autocomplete', 'on');
+            addressInput.attr('list', 'venezuela-addresses');
+            
+            // Crear datalist con direcciones comunes en Maracay
+            const datalist = $(`
+                <datalist id="venezuela-addresses">
+                    <option value="Av. Las Delicias">
+                    <option value="Av. Bolívar">
+                    <option value="Av. Principal de la Urb. Santa Rosa">
+                    <option value="Calle Mariño">
+                    <option value="Calle Ayacucho">
+                    <option value="Urb. La Soledad">
+                    <option value="Urb. Santa Rita">
+                    <option value="Sector La Morita">
+                    <option value="Sector El Limón">
+                    <option value="Carr. Nacional Maracay-Cagua">
+                </datalist>
+            `);
+            
+            $('body').append(datalist);
+            
+            showNotification('Autocomplete cargado. Escribe tu dirección manualmente.', 'info');
+        }
+
+        // MANEJAR ERRORES DE GOOGLE MAPS
+        window.gm_authFailure = function() {
+            console.error('Error de autenticación de Google Maps');
+            showNotification('Error al cargar Google Maps. Usando mapa básico.', 'error');
+            setupManualAutocomplete();
+        };
+    });
+</script>
+
+<style>
+    .form-label {
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .form-control, .form-select {
+        border-radius: 8px;
+        padding: 10px 15px;
+        border: 1px solid #ced4da;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    }
+    
+    .btn-primary {
+        padding: 10px 25px;
+        font-weight: 600;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .btn-outline-secondary {
+        border-radius: 8px;
+    }
+    
+    .card {
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    
+    .card-header {
+        font-weight: 600;
+    }
+    
+    .bg-light {
+        background-color: #f8f9fa !important;
+    }
+    
+    .rounded {
+        border-radius: 10px !important;
+    }
+    
+    .copyable-data {
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    
+    .copyable-data:hover {
+        background-color: #f8f9fa;
+        padding: 2px 8px;
+        border-radius: 4px;
+    }
+    
+    .copy-btn {
+        padding: 2px 6px;
+        font-size: 0.75rem;
+    }
+    
+    .user-select-all {
+        user-select: all;
+        -webkit-user-select: all;
+        -moz-user-select: all;
+        -ms-user-select: all;
+    }
+    
+    #voucher-preview {
+        position: relative;
+    }
+    
+    #preview-image {
+        transition: transform 0.3s ease;
+    }
+    
+    #rotate-left, #rotate-right {
+        margin: 0 2px;
+    }
+    
+    /* Mejorar la legibilidad de los datos de pago */
+    .bg-light.p-3.rounded.border {
+        background-color: #f8f9fa !important;
+        border: 2px solid #e9ecef !important;
+    }
+    
+    .bg-light.p-3.rounded.border strong {
+        color: #495057;
+    }
+    
+    .bg-light.p-3.rounded.border .text-primary {
+        color: #0d6efd !important;
+        font-family: 'Courier New', monospace;
+        font-weight: bold;
+    }
+    
+    /* Animación para el botón de copiar */
+    .copy-btn {
+        transition: all 0.2s ease;
+    }
+    
+    .copy-btn:hover {
+        transform: scale(1.1);
+        background-color: #0d6efd;
+        color: white;
+    }
+    
+    /* Estilos para Google Maps */
+    .gm-style .gm-style-iw-c {
+        padding: 15px !important;
+        border-radius: 10px !important;
+    }
+    
+    .gm-style-iw-d {
+        overflow: auto !important;
+    }
+    
+    .pac-container {
+        z-index: 9999 !important;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+    
+    .pac-item {
+        padding: 8px 10px;
+        border-top: 1px solid #f0f0f0;
+    }
+    
+    .pac-item:hover {
+        background-color: #f8f9fa;
+    }
+    
+    /* Estilos específicos para checkout */
+    .map-container {
+        margin-bottom: 1rem;
+    }
+    
+    #map {
+        min-height: 350px;
+    }
+    
+    #get-current-location {
+        font-size: 0.875rem;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        #map {
+            height: 300px;
+        }
+        
+        .btn-primary, .btn-outline-secondary {
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+        
+        .d-flex.justify-content-between {
+            flex-direction: column;
+        }
+    }
+</style>
+{% endblock %}

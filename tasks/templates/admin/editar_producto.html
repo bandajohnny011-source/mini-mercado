@@ -1,0 +1,278 @@
+{% extends 'admin/base_admin.html' %}
+{% load static %}
+
+{% block title %}Mini Mercado | Editar Producto{% endblock %}
+
+{% block admin_title %}
+<i class="fas fa-edit me-2"></i>Editar Producto
+{% endblock %}
+
+{% block admin_subtitle %}
+Actualiza la información del producto • {{ form.instance.name }}
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-card">
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        
+        <!-- Mostrar imagen actual si existe -->
+        {% if form.instance.image %}
+        <div class="mb-4">
+            <h6 class="fw-bold mb-3">
+                <i class="fas fa-image me-2"></i>Imagen Actual
+            </h6>
+            <div class="d-flex align-items-center gap-3">
+                <img src="{{ form.instance.image.url }}" 
+                     alt="{{ form.instance.name }}" 
+                     class="img-thumbnail" 
+                     style="width: 150px; height: 150px; object-fit: cover;">
+                <div>
+
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Campos del formulario -->
+        <div class="form-fields">
+            {{ form.as_p }}
+        </div>
+        
+        <!-- Vista previa para nueva imagen (se mostrará dinámicamente) -->
+        <div id="newImagePreview" class="mb-4 d-none">
+            <h6 class="fw-bold mb-3">
+                <i class="fas fa-eye me-2"></i>Vista Previa Nueva Imagen
+            </h6>
+            <img id="previewImage" class="img-thumbnail" 
+                 style="width: 150px; height: 150px; object-fit: cover;">
+        </div>
+        
+        <!-- Botones -->
+        <div class="mt-4 pt-4 border-top">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle me-1"></i>* Campos obligatorios
+                    </small>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'admin_productos' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-times me-2"></i>Cancelar
+                    </a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Guardar Cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Vista previa para nueva imagen
+    const imageField = document.querySelector('input[type="file"][name="image"]');
+    const previewContainer = document.getElementById('newImagePreview');
+    const previewImage = document.getElementById('previewImage');
+    
+    if (imageField) {
+        imageField.addEventListener('change', function(e) {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    previewContainer.classList.remove('d-none');
+                }
+                
+                reader.readAsDataURL(this.files[0]);
+            } else {
+                previewContainer.classList.add('d-none');
+            }
+        });
+    }
+    
+    // Formatear precio automáticamente
+    const priceField = document.querySelector('input[name="price"]');
+    if (priceField) {
+        priceField.addEventListener('blur', function() {
+            let value = this.value.replace(/[^0-9.]/g, '');
+            if (value && parseFloat(value) > 0) {
+                this.value = parseFloat(value).toFixed(2);
+            }
+        });
+    }
+    
+    // Formatear stock automáticamente
+    const stockField = document.querySelector('input[name="stock"]');
+    if (stockField) {
+        stockField.addEventListener('blur', function() {
+            let value = parseInt(this.value);
+            if (isNaN(value) || value < 0) {
+                value = 0;
+            }
+            this.value = value;
+        });
+    }
+    
+    // Validación simple
+    document.querySelector('form').addEventListener('submit', function(e) {
+        const nameField = document.querySelector('input[name="name"]');
+        const priceField = document.querySelector('input[name="price"]');
+        const stockField = document.querySelector('input[name="stock"]');
+        
+        if (nameField && !nameField.value.trim()) {
+            e.preventDefault();
+            alert('El nombre del producto es obligatorio');
+            nameField.focus();
+            return false;
+        }
+        
+        if (priceField) {
+            const price = parseFloat(priceField.value);
+            if (!price || price <= 0) {
+                e.preventDefault();
+                alert('El precio debe ser mayor a 0');
+                priceField.focus();
+                return false;
+            }
+        }
+        
+        if (stockField) {
+            const stock = parseInt(stockField.value);
+            if (isNaN(stock) || stock < 0) {
+                e.preventDefault();
+                alert('El stock debe ser un número positivo o 0');
+                stockField.focus();
+                return false;
+            }
+        }
+        
+        return true;
+    });
+</script>
+
+<style>
+    /* Estilos básicos para los campos */
+    .form-fields p {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-fields label {
+        display: block;
+        font-weight: 500;
+        margin-bottom: 0.5rem;
+        color: #2c3e50;
+    }
+    
+    .form-fields input[type="text"],
+    .form-fields input[type="number"],
+    .form-fields input[type="file"],
+    .form-fields textarea,
+    .form-fields select {
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+        padding: 0.75rem;
+        width: 100%;
+        transition: all 0.2s;
+        font-family: 'Poppins', sans-serif;
+    }
+    
+    .form-fields input[type="text"]:focus,
+    .form-fields input[type="number"]:focus,
+    .form-fields input[type="file"]:focus,
+    .form-fields textarea:focus,
+    .form-fields select:focus {
+        border-color: #3498db;
+        box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+        outline: none;
+    }
+    
+    .form-fields textarea {
+        min-height: 100px;
+        resize: vertical;
+    }
+    
+    /* Checkbox */
+    .form-check-input {
+        width: 18px;
+        height: 18px;
+        margin-right: 0.5rem;
+    }
+    
+    .form-check-input:checked {
+        background-color: #3498db;
+        border-color: #3498db;
+    }
+    
+    /* Select */
+    .form-fields select {
+        cursor: pointer;
+        background-color: white;
+    }
+    
+    /* Input group para precio */
+    .input-group-text {
+        background-color: #f8f9fa;
+        border-color: #dee2e6;
+        color: #495057;
+    }
+    
+    /* Imagen */
+    .img-thumbnail {
+        border-radius: 8px;
+        border: 2px solid #dee2e6;
+        padding: 0.25rem;
+        background-color: #fff;
+    }
+    
+    /* Botones */
+    .btn {
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .btn-primary {
+        background-color: #3498db;
+        border-color: #3498db;
+    }
+    
+    .btn-primary:hover {
+        background-color: #2980b9;
+        border-color: #2980b9;
+    }
+    
+    .btn-outline-secondary {
+        border-color: #dee2e6;
+        color: #6c757d;
+    }
+    
+    .btn-outline-secondary:hover {
+        background-color: #f8f9fa;
+        border-color: #6c757d;
+        color: #495057;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .admin-card {
+            padding: 1rem;
+        }
+        
+        .d-flex.gap-2 {
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+    }
+</style>
+{% endblock %}
